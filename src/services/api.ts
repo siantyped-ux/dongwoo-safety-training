@@ -152,6 +152,22 @@ export const api = {
     return true;
   },
 
+  async adminChangePin(adminPin: string, newPin: string): Promise<{ message: string }> {
+    if (!isLiveMode()) {
+      return demoStore.adminChangePin(adminPin, newPin);
+    }
+    const res = await postGas<{ message: string }>('adminChangePin', { adminPin, newPin });
+    return { message: res.message || '관리자 비밀번호가 변경되었습니다.' };
+  },
+
+  async adminResetPin(newPin: string): Promise<{ message: string }> {
+    if (!isLiveMode()) {
+      return demoStore.adminResetPin(newPin);
+    }
+    const res = await postGas<{ message: string }>('adminResetPin', { newPin });
+    return { message: res.message || '관리자 비밀번호가 초기화되었습니다.' };
+  },
+
   async adminDashboard(adminPin: string): Promise<AdminDashboardData> {
     if (!isLiveMode()) {
       return demoStore.adminDashboard(adminPin);

@@ -487,10 +487,27 @@ export const demoStore = {
   },
 
   adminLogin(adminPin: string) {
-    if (adminPin.trim() !== DEMO_ADMIN_PIN) {
-      throw new Error('관리자 비밀번호가 올바르지 않습니다. (체험 기본값: admin2026)');
+    const savedPin = localStorage.getItem('dongwoo_demo_admin_pin') || DEMO_ADMIN_PIN;
+    if (adminPin.trim() !== savedPin) {
+      throw new Error('관리자 비밀번호가 올바르지 않습니다.');
     }
     return true;
+  },
+
+  adminChangePin(currentPin: string, newPin: string) {
+    this.adminLogin(currentPin);
+    localStorage.setItem('dongwoo_demo_admin_pin', newPin.trim());
+    return { message: '관리자 비밀번호가 변경되었습니다. (체험 모드)' };
+  },
+
+  adminResetPin(newPin: string) {
+    const next = newPin.trim() || DEMO_ADMIN_PIN;
+    localStorage.setItem('dongwoo_demo_admin_pin', next);
+    return {
+      message: newPin.trim()
+        ? '새 관리자 비밀번호로 초기화되었습니다. (체험 모드)'
+        : '관리자 비밀번호가 기본값(admin2026)으로 초기화되었습니다. (체험 모드)',
+    };
   },
 
   adminDashboard(adminPin: string): AdminDashboardData {

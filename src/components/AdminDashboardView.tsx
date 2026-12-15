@@ -5,6 +5,7 @@ import {
   Edit3,
   ExternalLink,
   FileSpreadsheet,
+  KeyRound,
   Lock,
   Loader2,
   PenTool,
@@ -20,6 +21,7 @@ import { api } from '../services/api';
 import type { AdminDashboardData, CompletionStatus, Course } from '../types';
 import { exportTrainingExcel } from '../utils/excelExport';
 import { formatKoreanDuration } from '../utils/format';
+import { AdminPinModal } from './AdminPinModal';
 import { CourseEditorModal } from './CourseEditorModal';
 import { TrainingReportModal } from './TrainingReportModal';
 import { StatusBadge } from './ui/StatusBadge';
@@ -45,6 +47,7 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [pinModalMode, setPinModalMode] = useState<'change' | 'reset' | null>(null);
 
   const loadDashboard = async (pin: string) => {
     setLoading(true);
@@ -186,12 +189,30 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
             </button>
           </form>
 
-          <p className="mt-4 text-center text-xs text-ink-500">
-            초기 기본 비밀번호: <code className="font-bold text-ink-700">admin2026</code>
-            <br />
-            (Apps Script 속성 <code>ADMIN_PIN</code>에서 변경 가능)
-          </p>
+          <div className="mt-4 flex flex-col items-center gap-2 text-center text-xs text-ink-500">
+            <button
+              type="button"
+              onClick={() => setPinModalMode('reset')}
+              className="font-semibold text-brand-700 underline hover:text-brand-800"
+            >
+              비밀번호를 잊으셨나요? (비상 초기화)
+            </button>
+            <p className="text-[11px] text-ink-400">
+              초기 기본 비밀번호: <code>admin2026</code> (로그인 후 상단에서 변경 가능)
+            </p>
+          </div>
         </div>
+
+        {pinModalMode === 'reset' && (
+          <AdminPinModal
+            mode="reset"
+            onClose={() => setPinModalMode(null)}
+            onPinUpdated={(nextPin) => {
+              setAdminPin(nextPin);
+              setAuthError('');
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -242,6 +263,15 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
               <ExternalLink className="h-3 w-3" />
             </a>
           )}
+
+          <button
+            type="button"
+            onClick={() => setPinModalMode('change')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-surface-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink-700 hover:bg-surface-100"
+          >
+            <KeyRound className="h-3.5 w-3.5 text-brand-600" />
+            비밀번호 변경
+          </button>
 
           <button
             type="button"
@@ -556,6 +586,18 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
           records={data.records}
           initialCourseId={selectedCourseId}
           onClose={() => setReportOpen(false)}
+        />
+      )}
+
+      {pinModalMode === 'change' && (
+        <AdminPinModal
+          mode="change"
+          currentPin={authedPin}
+          onClose={() => setPinModalMode(null)}
+          onPinUpdated={(nextPin) => {
+            setAuthedPin(nextPin);
+            setAdminPin(nextPin);
+          }}
         />
       )}
     </div>

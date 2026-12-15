@@ -17,6 +17,7 @@ const SHEET_NAMES = {
   EMPLOYEES: '직원명단',
   EXCLUDED: '제외대상',
   NATIONALITIES: '직원국적',
+  ADMIN_SETTINGS: '관리자설정',
   COURSES: '교육과정',
   QUIZZES: '퀴즈문항',
   RECORDS: '시청및이수기록',
@@ -31,6 +32,25 @@ const DEFAULT_ADMIN_PIN = 'admin2026';
 function getAdminPin_() {
   const props = PropertiesService.getScriptProperties();
   return props.getProperty('ADMIN_PIN') || DEFAULT_ADMIN_PIN;
+}
+
+/**
+ * [비상 초기화용] Apps Script 편집기에서 이 함수를 선택해 [▶ 실행]하면
+ * 관리자 비밀번호가 즉시 초기값(admin2026)으로 복구됩니다.
+ */
+function resetAdminPinToDefault() {
+  PropertiesService.getScriptProperties().setProperty('ADMIN_PIN', DEFAULT_ADMIN_PIN);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const s = ss.getSheetByName(SHEET_NAMES.ADMIN_SETTINGS);
+    if (s) {
+      s.getRange('B2').setValue('');
+      s.getRange('B3').setValue(nowKstString_() + ' (스크립트 초기화)');
+    }
+  } catch (e) {
+    // ignore sheet log error
+  }
+  Logger.log('관리자 비밀번호가 기본값(' + DEFAULT_ADMIN_PIN + ')으로 초기화되었습니다.');
 }
 
 function jsonResponse_(payload) {
@@ -117,6 +137,10 @@ function doPost(e) {
         return handleSubmitSignature_(body);
       case 'adminLogin':
         return handleAdminLogin_(body);
+      case 'adminChangePin':
+        return handleAdminChangePin_(body);
+      case 'adminResetPin':
+        return handleAdminResetPin_(body);
       case 'adminDashboard':
         return handleAdminDashboard_(body);
       case 'adminSaveCourse':
@@ -832,6 +856,60 @@ function assertAdmin_(body) {
 function handleAdminLogin_(body) {
   assertAdmin_(body);
   return jsonResponse_({ ok: true });
+}
+
+function handleAdminChangePin_(body) {
+  assertAdmin_(body);
+  const newPin = String(body.newPin || '').trim();
+  if (newPin.length < 4 || newPin.length > 32) {
+    throw new Error('새 비밀번호는 4자 이상 32자 이하로 입력해 주세요.');
+  }
+  PropertiesService.getScriptProperties().setProperty('ADMIN_PIN', newPin);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const s = ss.getSheetByName(SHEET_NAMES.ADMIN_SETTINGS);
+  if (s) {
+    s.getRange('B3').setValue(nowKstString_() + ' (웹앱에서 변경)');
+  }
+  return jsonResponse_({ ok: true, message: '관리자 비밀번호가 변경되었습니다.' });
+}
+
+function handleAdminResetPin_(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const s = ss.getSheetByName(SHEET_NAMES.ADMIN_SETTINGS);
+    if (!s) {
+      throw new Error("구글 시트에 '관리자설정' 탭이 없습니다.");
+    }
+    const triggerVal = String(s.getRange('B2').getDisplayValue() || '')
+      .trim()
+      .toUpperCase();
+    if (triggerVal !== 'RESET') {
+      throw new Error(
+        "보안 확인 실패: 안전교육 구글 시트의 '관리자설정' 탭 B2 셀에 RESET 을 입력한 뒤 다시 시도해 주세요."
+      );
+    }
+
+    const requestedPin = String(body.newPin || '').trim();
+    const nextPin = requestedPin || DEFAULT_ADMIN_PIN;
+    if (nextPin.length < 4 || nextPin.length > 32) {
+      throw new Error('새 비밀번호는 4자 이상 32자 이하로 입력해 주세요.');
+    }
+
+    PropertiesService.getScriptProperties().setProperty('ADMIN_PIN', nextPin);
+    s.getRange('B2').setValue('');
+    s.getRange('B3').setValue(nowKstString_() + ' (비상 초기화 완료)');
+
+    return jsonResponse_({
+      ok: true,
+      message: requestedPin
+        ? '새 관리자 비밀번호로 안전하게 재설정되었습니다.'
+        : '관리자 비밀번호가 기본값(admin2026)으로 초기화되었습니다.',
+    });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function handleAdminDashboard_(body) {
