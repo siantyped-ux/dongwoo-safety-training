@@ -1,0 +1,192 @@
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileQuestion,
+  PlayCircle,
+  RefreshCw,
+  Video,
+} from 'lucide-react';
+import type { CompletionStatus, Course, Employee } from '../types';
+import { formatKoreanDuration } from '../utils/format';
+import { StatusBadge } from './ui/StatusBadge';
+
+interface CourseListViewProps {
+  employee: Employee;
+  courses: Course[];
+  refreshing: boolean;
+  onRefresh: () => void;
+  onSelectCourse: (course: Course) => void;
+}
+
+export function CourseListView({
+  employee,
+  courses,
+  refreshing,
+  onRefresh,
+  onSelectCourse,
+}: CourseListViewProps) {
+  const completedCount = courses.filter((c) => c.record?.status === '이수완료').length;
+  const totalCount = courses.length;
+  const overallRate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+      {/* 직원 환영 & 요약 배너 */}
+      <section className="rounded-3xl bg-brand-700 p-6 text-white shadow-sm sm:p-7">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-xs font-medium text-brand-200">
+              {employee.department || '전사'} · {employee.position || '직원'} ({employee.empId})
+            </p>
+            <h1 className="mt-1 text-xl font-bold sm:text-2xl">
+              {employee.name}님, 안녕하세요!
+            </h1>
+            <p className="mt-1 text-xs text-brand-100 sm:text-sm">
+              Welcome, {employee.name}. 아래 필수 안전교육 영상을 시청하고 확인 퀴즈를 완료해 주세요.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-4 rounded-2xl bg-white/10 px-5 py-3.5 backdrop-blur-xs">
+            <div>
+              <p className="text-xs text-brand-100">나의 이수 현황 / Completed</p>
+              <p className="mt-0.5 text-2xl font-extrabold">
+                {completedCount}{' '}
+                <span className="text-sm font-medium text-brand-200">/ {totalCount}건</span>
+              </p>
+            </div>
+            <div className="h-10 w-px bg-white/20" />
+            <div className="text-right">
+              <p className="text-xs text-brand-100">달성률</p>
+              <p className="mt-0.5 text-2xl font-extrabold text-safe-100">{overallRate}%</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 교육 목록 헤더 */}
+      <div className="mt-7 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-ink-900">수강 대상 교육 과정</h2>
+          <p className="text-xs text-ink-500">Assigned Safety Training Courses</p>
+        </div>
+        <button
+          type="button"
+          onClick={onRefresh}
+          disabled={refreshing}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-surface-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink-700 transition hover:bg-surface-100 disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          새로고침
+        </button>
+      </div>
+
+      {courses.length === 0 ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-surface-200 bg-white p-12 text-center text-sm text-ink-500">
+          현재 등록된 활성 교육 과정이 없습니다.
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {courses.map((course) => {
+            const status: CompletionStatus = course.record?.status ?? '미수강';
+            const progress = course.record?.progressPercent ?? 0;
+            const isCompleted = status === '이수완료';
+
+            return (
+              <article
+                key={course.id}
+                className="flex flex-col justify-between rounded-2xl border border-surface-200 bg-white p-5 shadow-xs transition hover:border-brand-200 hover:shadow-md"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-surface-100 px-2.5 py-1 text-xs font-semibold text-ink-600">
+                      <Video className="h-3.5 w-3.5 text-brand-600" />
+                      {course.category || '안전교육'} ·{' '}
+                      {course.videoType === 'youtube' ? 'YouTube' : 'MP4'}
+                    </span>
+                    <StatusBadge status={status} showEnglish />
+                  </div>
+
+                  <h3 className="mt-3 text-base font-bold leading-snug text-ink-900">
+                    {course.title}
+                  </h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-500">
+                    {course.description}
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-600">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-ink-400" />
+                      {course.durationSeconds > 0
+                        ? formatKoreanDuration(course.durationSeconds)
+                        : '영상 확인'}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <FileQuestion className="h-3.5 w-3.5 text-ink-400" />
+                      확인 퀴즈 {course.quizCount ?? 0}문항
+                    </span>
+                    {course.dueDate && (
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 text-ink-400" />
+                        기한 {course.dueDate}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-5 border-t border-surface-100 pt-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-ink-500">영상 시청 진도율</span>
+                    <span className="font-bold text-ink-900">{progress}%</span>
+                  </div>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-100">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        isCompleted ? 'bg-safe-600' : 'bg-brand-600'
+                      }`}
+                      style={{ width: `${Math.min(100, progress)}%` }}
+                    />
+                  </div>
+
+                  {course.record?.completedAt && (
+                    <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-safe-700">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      이수 완료: {course.record.completedAt}
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectCourse(course)}
+                    className={`mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold transition ${
+                      isCompleted
+                        ? 'border border-safe-100 bg-safe-50 text-safe-700 hover:bg-safe-100'
+                        : status === '서명대기'
+                          ? 'bg-safe-600 text-white hover:bg-safe-700'
+                          : status === '퀴즈대기'
+                            ? 'bg-warn-600 text-white hover:bg-warn-700'
+                            : 'bg-brand-700 text-white hover:bg-brand-800'
+                    }`}
+                  >
+                    <PlayCircle className="h-4 w-4" />
+                    <span>
+                      {isCompleted
+                        ? '다시 보기 / Review'
+                        : status === '서명대기'
+                          ? '전자서명하고 최종 완료하기 / Sign Now'
+                          : status === '퀴즈대기'
+                            ? '퀴즈 풀기 / Take Quiz'
+                            : progress > 0
+                              ? '이어서 시청하기 / Resume'
+                              : '교육 시작하기 / Start'}
+                    </span>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

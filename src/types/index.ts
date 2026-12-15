@@ -1,0 +1,99 @@
+export type VideoType = 'youtube' | 'mp4';
+
+export type CompletionStatus = '미수강' | '진행중' | '퀴즈대기' | '서명대기' | '이수완료';
+
+export interface Employee {
+  empId: string;
+  name: string;
+  position: string;
+  department: string;
+  status?: string;
+  maskedCode?: string;
+}
+
+export interface TrainingRecord {
+  recordId: string;
+  courseId: string;
+  courseTitle: string;
+  empId: string;
+  name: string;
+  department: string;
+  position: string;
+  firstAccessAt: string;
+  lastAccessAt: string;
+  watchedSeconds: number;
+  maxReachedSeconds: number;
+  durationSeconds: number;
+  progressPercent: number;
+  videoCompleted: boolean;
+  quizScore: number;
+  quizTotal: number;
+  quizPassed: boolean;
+  status: CompletionStatus;
+  completedAt: string;
+  signatureCompleted?: boolean;
+  signatureDataUrl?: string;
+}
+
+export interface QuizQuestion {
+  courseId: string;
+  questionNo: number;
+  question: string;
+  options: string[];
+  answerIndex?: number; // 1-based, 관리자 화면에서만 존재
+  explanation?: string;
+}
+
+export interface Course {
+  id: string;
+  title: string;
+  description: string;
+  videoType: VideoType;
+  videoUrl: string;
+  durationSeconds: number;
+  minWatchRatio: number;
+  passScorePercent: number;
+  dueDate: string;
+  category: string;
+  active?: boolean;
+  createdAt?: string;
+  quizCount?: number;
+  quizzes?: QuizQuestion[];
+  record?: TrainingRecord | null;
+}
+
+export interface QuizItemResult {
+  questionNo: number;
+  selected: number;
+  correctAnswer: number;
+  isCorrect: boolean;
+  explanation: string;
+}
+
+export interface QuizSubmitResult {
+  correctCount: number;
+  total: number;
+  scorePercent: number;
+  passScorePercent: number;
+  passed: boolean;
+  results: QuizItemResult[];
+}
+
+export interface HealthResponse {
+  ok: boolean;
+  service?: string;
+  spreadsheetTitle?: string;
+  employeeSyncReady?: boolean;
+  activeEmployeeCount?: number;
+  message?: string;
+  serverTime?: string;
+  error?: string;
+}
+
+export interface AdminDashboardData {
+  spreadsheetUrl: string;
+  employeeSyncReady: boolean;
+  employees: Employee[];
+  courses: Course[];
+  records: TrainingRecord[];
+}

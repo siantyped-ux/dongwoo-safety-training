@@ -1,0 +1,221 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Calendar, CheckCircle2, Loader2 } from 'lucide-react';
+import { api } from '../services/api';
+import type { Course, Employee, QuizQuestion, TrainingRecord } from '../types';
+import { QuizPanel } from './QuizPanel';
+import { SignaturePanel } from './SignaturePanel';
+import { StatusBadge } from './ui/StatusBadge';
+import { VideoPlayer, type ProgressSnapshot } from './VideoPlayer';
+
+interface CoursePlayerViewProps {
+  employee: Employee;
+  code: string;
+  initialCourse: Course;
+  onBack: () => void;
+  onRecordUpdated: (record: TrainingRecord) => void;
+}
+
+export function CoursePlayerView({
+  employee,
+  code,
+  initialCourse,
+  onBack,
+  onRecordUpdated,
+}: CoursePlayerViewProps) {
+  const [course, setCourse] = useState<Course>(initialCourse);
+  const [quizzes, setQuizzes] = useState<QuizQuestion[]>([]);
+  const [record, setRecord] = useState<TrainingRecord | null>(initialCourse.record || null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    void api
+      .getCourseDetail(code, initialCourse.id)
+      .then((res) => {
+        if (!active) return;
+        setCourse(res.course);
+        setQuizzes(res.quizzes);
+        setRecord(res.record);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : '교육 상세 정보를 불러오지 못했습니다.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [code, initialCourse.id]);
+
+  const handleSaveProgress = useCallback(
+    async (snapshot: ProgressSnapshot) => {
+      setSaving(true);
+      try {
+        const updated = await api.saveProgress({
+          code,
+          courseId: course.id,
+          watchedSeconds: snapshot.watchedSeconds,
+          maxReachedSeconds: snapshot.maxReachedSeconds,
+          durationSeconds: snapshot.durationSeconds,
+        });
+        setRecord(updated);
+        onRecordUpdated(updated);
+        const now = new Date();
+        setLastSavedAt(
+          `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(
+            2,
+            '0'
+          )}:${String(now.getSeconds()).padStart(2, '0')}`
+        );
+      } catch {
+        // 주기적 저장 실패는 다음 주기에 재시도
+      } finally {
+        setSaving(false);
+      }
+    },
+    [code, course.id, onRecordUpdated]
+  );
+
+  const handleSubmitQuiz = async (answers: number[]) => {
+    const res = await api.submitQuiz({
+      code,
+      courseId: course.id,
+      answers,
+    });
+    setRecord(res.record);
+    onRecordUpdated(res.record);
+    return res.quizResult;
+  };
+
+  const handleSubmitSignature = async (signatureDataUrl: string) => {
+    const updated = await api.submitSignature({
+      code,
+      courseId: course.id,
+      signatureDataUrl,
+    });
+    setRecord(updated);
+    onRecordUpdated(updated);
+  };
+
+  const step1Done = Boolean(record?.videoCompleted);
+  const step2Done = quizzes.length === 0 ? step1Done : Boolean(record?.quizPassed);
+  const step3Done = Boolean(record?.signatureCompleted);
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-surface-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink-700 transition hover:bg-surface-100"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          목록으로 돌아가기 / Back
+        </button>
+
+        <div className="flex items-center gap-2 text-xs text-ink-500">
+          <span>
+            수강자: <strong className="text-ink-800">{employee.name}</strong> ({employee.empId})
+          </span>
+          <StatusBadge status={record?.status ?? '미수강'} />
+        </div>
+      </div>
+
+      {/* 교육 헤더 */}
+      <div className="mt-4 rounded-2xl border border-surface-200 bg-white p-5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
+          <span className="rounded-md bg-brand-50 px-2 py-0.5 font-semibold text-brand-700">
+            {course.category || '안전교육'}
+          </span>
+          {course.dueDate && (
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5" />
+              교육 기한: {course.dueDate}
+            </span>
+          )}
+        </div>
+        <h1 className="mt-2 text-lg font-bold text-ink-900 sm:text-xl">{course.title}</h1>
+        {course.description && (
+          <p className="mt-1 text-xs leading-relaxed text-ink-600 sm:text-sm">
+            {course.description}
+          </p>
+        )}
+      </div>
+
+      {/* 3단계 이수 증빙 진행 바 */}
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {[
+          { num: 1, title: '영상 시청', sub: 'Video', done: step1Done },
+          { num: 2, title: '확인 퀴즈', sub: 'Quiz', done: step2Done },
+          { num: 3, title: '전자서명', sub: 'Sign', done: step3Done },
+        ].map((step) => (
+          <div
+            key={step.num}
+            className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs ${
+              step.done
+                ? 'border-safe-100 bg-safe-50 text-safe-700'
+                : 'border-surface-200 bg-white text-ink-600'
+            }`}
+          >
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                step.done ? 'bg-safe-600 text-white' : 'bg-surface-100 text-ink-600'
+              }`}
+            >
+              {step.done ? <CheckCircle2 className="h-3.5 w-3.5" /> : step.num}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-bold">{step.title}</p>
+              <p className="truncate text-[11px] opacity-75">{step.sub}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="mt-6 flex items-center justify-center gap-2 rounded-2xl border border-surface-200 bg-white p-14 text-sm text-ink-500">
+          <Loader2 className="h-5 w-5 animate-spin text-brand-600" />
+          교육 영상과 퀴즈를 불러오는 중입니다...
+        </div>
+      ) : error ? (
+        <div className="mt-6 rounded-2xl border border-danger-600/20 bg-danger-50 p-6 text-center text-sm text-danger-700">
+          {error}
+        </div>
+      ) : (
+        <div className="mt-5 space-y-6">
+          <VideoPlayer
+            course={course}
+            record={record}
+            saving={saving}
+            lastSavedAt={lastSavedAt}
+            onSaveProgress={handleSaveProgress}
+          />
+
+          <QuizPanel
+            course={course}
+            quizzes={quizzes}
+            record={record}
+            onSubmitQuiz={handleSubmitQuiz}
+            onBackToList={onBack}
+          />
+
+          <SignaturePanel
+            employee={employee}
+            hasQuiz={quizzes.length > 0}
+            record={record}
+            onSubmitSignature={handleSubmitSignature}
+            onBackToList={onBack}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

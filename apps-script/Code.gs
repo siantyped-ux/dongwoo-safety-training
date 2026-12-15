@@ -1,0 +1,876 @@
+/**
+ * (주)동우프론테크 직원 안전교육 웹앱 - Google Apps Script 백엔드 API
+ *
+ * [설치 방법]
+ * 1. '(주)동우프론테크 직원 안전교육 관리' 구글 스프레드시트 열기
+ * 2. 상단 메뉴: 확장 프로그램 -> Apps Script 클릭
+ * 3. 기본 코드를 모두 지우고 이 파일의 내용을 그대로 붙여넣기 후 저장
+ * 4. (권장) 프로젝트 설정 -> 스크립트 속성에 ADMIN_PIN (예: 원하는 4~8자리 관리자 비밀번호) 추가
+ *    (미설정 시 초기 기본 비밀번호는 "admin2026" 입니다)
+ * 5. 우측 상단 [배포] -> [새 배포] -> 유형: [웹 앱]
+ *    - 다음 사용자 권한으로 실행: 나(본인 계정)
+ *    - 액세스 권한이 있는 사용자: 모든 사용자
+ * 6. 생성된 웹 앱 URL (https://script.google.com/macros/s/.../exec)을 웹앱 설정에 입력
+ */
+
+const SHEET_NAMES = {
+  EMPLOYEES: '직원명단',
+  COURSES: '교육과정',
+  QUIZZES: '퀴즈문항',
+  RECORDS: '시청및이수기록',
+  SUMMARY: '교육이수현황',
+};
+
+const DEFAULT_ADMIN_PIN = 'admin2026';
+
+function getAdminPin_() {
+  const props = PropertiesService.getScriptProperties();
+  return props.getProperty('ADMIN_PIN') || DEFAULT_ADMIN_PIN;
+}
+
+function jsonResponse_(payload) {
+  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
+    ContentService.MimeType.JSON
+  );
+}
+
+function nowKstString_() {
+  return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+}
+
+function todayKstString_() {
+  return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+}
+
+function normalizeCode_(val) {
+  const digits = String(val === null || val === undefined ? '' : val)
+    .trim()
+    .replace(/\s+/g, '');
+  if (!digits) return '';
+  if (/^\d{1,4}$/.test(digits)) {
+    return digits.padStart(4, '0');
+  }
+  return digits;
+}
+
+function toBool_(val) {
+  if (val === true) return true;
+  if (val === false) return false;
+  const s = String(val || '').trim().toUpperCase();
+  return s === 'TRUE' || s === 'Y' || s === 'YES' || s === '1' || s === '완료';
+}
+
+function toNumber_(val, fallback) {
+  const n = Number(val);
+  return isNaN(n) ? fallback : n;
+}
+
+/**
+ * GET 요청: 연결 상태 및 시트 연동 상태 확인
+ */
+function doGet() {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const empCheck = loadEmployees_(ss);
+    return jsonResponse_({
+      ok: true,
+      service: '(주)동우프론테크 직원 안전교육 API',
+      spreadsheetTitle: ss.getName(),
+      employeeSyncReady: empCheck.ready,
+      activeEmployeeCount: empCheck.employees.length,
+      message: empCheck.ready
+        ? '정상 연결되었습니다.'
+        : '직원명단 탭 A1 셀에서 [액세스 허용] 버튼을 먼저 클릭해 주세요.',
+      serverTime: nowKstString_(),
+    });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message || String(err) });
+  }
+}
+
+/**
+ * POST 요청: 모든 웹앱 API 처리 (CORS preflight 방지를 위해 text/plain JSON 본문 수신)
+ */
+function doPost(e) {
+  try {
+    const raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const body = JSON.parse(raw);
+    const action = String(body.action || '').trim();
+
+    switch (action) {
+      case 'health':
+        return handleHealth_();
+      case 'login':
+        return handleLogin_(body);
+      case 'getCourseDetail':
+        return handleGetCourseDetail_(body);
+      case 'saveProgress':
+        return handleSaveProgress_(body);
+      case 'submitQuiz':
+        return handleSubmitQuiz_(body);
+      case 'submitSignature':
+        return handleSubmitSignature_(body);
+      case 'adminLogin':
+        return handleAdminLogin_(body);
+      case 'adminDashboard':
+        return handleAdminDashboard_(body);
+      case 'adminSaveCourse':
+        return handleAdminSaveCourse_(body);
+      case 'adminToggleCourse':
+        return handleAdminToggleCourse_(body);
+      default:
+        return jsonResponse_({ ok: false, error: '지원하지 않는 요청입니다: ' + action });
+    }
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message || String(err) });
+  }
+}
+
+/**
+ * 직원명단 시트 로드 (A~F열만 참조: 사번, 이름, 직급, 부서, 출퇴근번호, 상태)
+ */
+function loadEmployees_(ss) {
+  const sheet = ss.getSheetByName(SHEET_NAMES.EMPLOYEES);
+  if (!sheet) {
+    return { ready: false, employees: [], error: '직원명단 시트를 찾을 수 없습니다.' };
+  }
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 1) {
+    return { ready: false, employees: [], error: '직원명단 시트가 비어 있습니다.' };
+  }
+
+  const displayValues = sheet.getRange(1, 1, Math.min(lastRow, 200), 6).getDisplayValues();
+  const firstCell = String(displayValues[0][0] || '').trim();
+
+  if (firstCell.indexOf('#REF!') === 0 || firstCell.indexOf('#ERROR!') === 0 || firstCell === '') {
+    return {
+      ready: false,
+      employees: [],
+      error: "구글 시트 '직원명단' 탭 A1 셀에서 [액세스 허용] 버튼을 먼저 클릭해 주세요.",
+    };
+  }
+
+  const employees = [];
+  for (let i = 1; i < displayValues.length; i++) {
+    const row = displayValues[i];
+    const empId = String(row[0] || '').trim();
+    const name = String(row[1] || '').trim();
+    const position = String(row[2] || '').trim();
+    const department = String(row[3] || '').trim();
+    const code = normalizeCode_(row[4]);
+    const status = String(row[5] || '').trim();
+
+    if (!empId || !name) continue;
+    if (status && status !== '재직') continue;
+
+    employees.push({
+      empId: empId,
+      name: name,
+      position: position,
+      department: department,
+      code: code,
+      status: status || '재직',
+    });
+  }
+
+  return { ready: true, employees: employees };
+}
+
+function findEmployeeByCode_(ss, rawCode) {
+  const code = normalizeCode_(rawCode);
+  if (!code) {
+    throw new Error('출퇴근번호 4자리를 입력해 주세요.');
+  }
+  const empData = loadEmployees_(ss);
+  if (!empData.ready) {
+    throw new Error(empData.error);
+  }
+  const found = empData.employees.find(function (emp) {
+    return emp.code === code;
+  });
+  if (!found) {
+    throw new Error('일치하는 재직 직원의 출퇴근번호를 찾을 수 없습니다.');
+  }
+  return found;
+}
+
+function loadCourses_(ss, includeInactive) {
+  const sheet = ss.getSheetByName(SHEET_NAMES.COURSES);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 12).getValues();
+  const list = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const id = String(r[0] || '').trim();
+    if (!id) continue;
+    const active = toBool_(r[9]);
+    if (!includeInactive && !active) continue;
+
+    list.push({
+      rowIndex: i + 2,
+      id: id,
+      title: String(r[1] || '').trim(),
+      description: String(r[2] || '').trim(),
+      videoType: String(r[3] || 'youtube').trim().toLowerCase(),
+      videoUrl: String(r[4] || '').trim(),
+      durationSeconds: toNumber_(r[5], 0),
+      minWatchRatio: toNumber_(r[6], 90),
+      passScorePercent: toNumber_(r[7], 60),
+      dueDate: r[8] instanceof Date
+        ? Utilities.formatDate(r[8], 'Asia/Seoul', 'yyyy-MM-dd')
+        : String(r[8] || '').trim(),
+      active: active,
+      createdAt: r[10] instanceof Date
+        ? Utilities.formatDate(r[10], 'Asia/Seoul', 'yyyy-MM-dd')
+        : String(r[10] || '').trim(),
+      category: String(r[11] || '정기안전교육').trim(),
+    });
+  }
+  return list;
+}
+
+function loadQuizzesByCourse_(ss, courseId, includeAnswer) {
+  const sheet = ss.getSheetByName(SHEET_NAMES.QUIZZES);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 9).getValues();
+  const list = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (String(r[0] || '').trim() !== courseId) continue;
+    const item = {
+      courseId: courseId,
+      questionNo: toNumber_(r[1], list.length + 1),
+      question: String(r[2] || '').trim(),
+      options: [
+        String(r[3] || '').trim(),
+        String(r[4] || '').trim(),
+        String(r[5] || '').trim(),
+        String(r[6] || '').trim(),
+      ].filter(function (opt) {
+        return opt !== '';
+      }),
+    };
+    if (includeAnswer) {
+      item.answerIndex = toNumber_(r[7], 1); // 1-based
+      item.explanation = String(r[8] || '').trim();
+    }
+    list.push(item);
+  }
+
+  list.sort(function (a, b) {
+    return a.questionNo - b.questionNo;
+  });
+  return list;
+}
+
+function loadRecords_(ss) {
+  const sheet = ss.getSheetByName(SHEET_NAMES.RECORDS);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 21).getValues();
+  const list = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const recordId = String(r[0] || '').trim();
+    if (!recordId) continue;
+    list.push({
+      rowIndex: i + 2,
+      recordId: recordId,
+      courseId: String(r[1] || '').trim(),
+      courseTitle: String(r[2] || '').trim(),
+      empId: String(r[3] || '').trim(),
+      name: String(r[4] || '').trim(),
+      department: String(r[5] || '').trim(),
+      position: String(r[6] || '').trim(),
+      firstAccessAt: String(r[7] || '').trim(),
+      lastAccessAt: String(r[8] || '').trim(),
+      watchedSeconds: toNumber_(r[9], 0),
+      maxReachedSeconds: toNumber_(r[10], 0),
+      durationSeconds: toNumber_(r[11], 0),
+      progressPercent: toNumber_(r[12], 0),
+      videoCompleted: toBool_(r[13]),
+      quizScore: toNumber_(r[14], 0),
+      quizTotal: toNumber_(r[15], 0),
+      quizPassed: toBool_(r[16]),
+      status: String(r[17] || '미수강').trim(),
+      completedAt: String(r[18] || '').trim(),
+      signatureCompleted: toBool_(r[19]),
+      signatureDataUrl: String(r[20] || '').trim(),
+    });
+  }
+  return list;
+}
+
+function handleHealth_() {
+  return doGet();
+}
+
+function handleLogin_(body) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const emp = findEmployeeByCode_(ss, body.code);
+  const courses = loadCourses_(ss, false);
+  const records = loadRecords_(ss).filter(function (rec) {
+    return rec.empId === emp.empId;
+  });
+
+  const recordMap = {};
+  records.forEach(function (rec) {
+    recordMap[rec.courseId] = rec;
+  });
+
+  const enrichedCourses = courses.map(function (c) {
+    const quizzes = loadQuizzesByCourse_(ss, c.id, false);
+    const rec = recordMap[c.id] || null;
+    return {
+      id: c.id,
+      title: c.title,
+      description: c.description,
+      videoType: c.videoType,
+      videoUrl: c.videoUrl,
+      durationSeconds: c.durationSeconds,
+      minWatchRatio: c.minWatchRatio,
+      passScorePercent: c.passScorePercent,
+      dueDate: c.dueDate,
+      category: c.category,
+      quizCount: quizzes.length,
+      record: rec,
+    };
+  });
+
+  return jsonResponse_({
+    ok: true,
+    employee: {
+      empId: emp.empId,
+      name: emp.name,
+      position: emp.position,
+      department: emp.department,
+    },
+    courses: enrichedCourses,
+  });
+}
+
+function handleGetCourseDetail_(body) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const emp = findEmployeeByCode_(ss, body.code);
+  const courseId = String(body.courseId || '').trim();
+  const courses = loadCourses_(ss, false);
+  const course = courses.find(function (c) {
+    return c.id === courseId;
+  });
+  if (!course) {
+    throw new Error('해당 교육 과정을 찾을 수 없습니다.');
+  }
+
+  const quizzes = loadQuizzesByCourse_(ss, courseId, false);
+  const records = loadRecords_(ss);
+  const record =
+    records.find(function (rec) {
+      return rec.empId === emp.empId && rec.courseId === courseId;
+    }) || null;
+
+  return jsonResponse_({
+    ok: true,
+    course: course,
+    quizzes: quizzes,
+    record: record,
+  });
+}
+
+function handleSaveProgress_(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const emp = findEmployeeByCode_(ss, body.code);
+    const courseId = String(body.courseId || '').trim();
+    const courses = loadCourses_(ss, false);
+    const course = courses.find(function (c) {
+      return c.id === courseId;
+    });
+    if (!course) {
+      throw new Error('해당 교육 과정을 찾을 수 없습니다.');
+    }
+
+    const quizzes = loadQuizzesByCourse_(ss, courseId, false);
+    const hasQuiz = quizzes.length > 0;
+    const sheet = ss.getSheetByName(SHEET_NAMES.RECORDS);
+    const records = loadRecords_(ss);
+    const existing = records.find(function (rec) {
+      return rec.empId === emp.empId && rec.courseId === courseId;
+    });
+
+    const now = nowKstString_();
+    const clientDuration = toNumber_(body.durationSeconds, 0);
+    const effectiveDuration = Math.max(
+      course.durationSeconds || 0,
+      clientDuration || 0,
+      existing ? existing.durationSeconds : 0
+    );
+
+    const incomingWatched = Math.max(0, Math.round(toNumber_(body.watchedSeconds, 0)));
+    const incomingMaxReached = Math.max(0, Math.round(toNumber_(body.maxReachedSeconds, 0)));
+
+    const watchedSeconds = existing
+      ? Math.max(existing.watchedSeconds, incomingWatched)
+      : incomingWatched;
+    const maxReachedSeconds = existing
+      ? Math.max(existing.maxReachedSeconds, incomingMaxReached)
+      : incomingMaxReached;
+
+    const progressPercent =
+      effectiveDuration > 0
+        ? Math.min(100, Math.round((Math.min(watchedSeconds, effectiveDuration) / effectiveDuration) * 100))
+        : 0;
+
+    const videoCompleted =
+      (existing && existing.videoCompleted) ||
+      (effectiveDuration > 0 && progressPercent >= course.minWatchRatio);
+
+    const quizPassed = existing ? existing.quizPassed : false;
+    const quizScore = existing ? existing.quizScore : 0;
+    const quizTotal = existing ? existing.quizTotal : quizzes.length;
+    const signatureCompleted = existing ? existing.signatureCompleted : false;
+    const signatureDataUrl = existing ? existing.signatureDataUrl : '';
+
+    let status = '진행중';
+    let completedAt = existing ? existing.completedAt : '';
+
+    if (videoCompleted && (!hasQuiz || quizPassed) && signatureCompleted) {
+      status = '이수완료';
+      if (!completedAt) completedAt = now;
+    } else if (videoCompleted && (!hasQuiz || quizPassed)) {
+      status = '서명대기';
+    } else if (videoCompleted && hasQuiz) {
+      status = '퀴즈대기';
+    }
+
+    const recordId = existing ? existing.recordId : courseId + '_' + emp.empId;
+    const firstAccessAt = existing ? existing.firstAccessAt : now;
+
+    const rowData = [
+      recordId,
+      course.id,
+      course.title,
+      emp.empId,
+      emp.name,
+      emp.department,
+      emp.position,
+      firstAccessAt,
+      now,
+      watchedSeconds,
+      maxReachedSeconds,
+      effectiveDuration,
+      progressPercent,
+      videoCompleted,
+      quizScore,
+      quizTotal,
+      quizPassed,
+      status,
+      completedAt,
+      signatureCompleted,
+      signatureDataUrl,
+    ];
+
+    if (existing) {
+      sheet.getRange(existing.rowIndex, 1, 1, rowData.length).setValues([rowData]);
+    } else {
+      sheet.appendRow(rowData);
+    }
+
+    return jsonResponse_({
+      ok: true,
+      record: {
+        recordId: recordId,
+        courseId: course.id,
+        courseTitle: course.title,
+        empId: emp.empId,
+        name: emp.name,
+        department: emp.department,
+        position: emp.position,
+        firstAccessAt: firstAccessAt,
+        lastAccessAt: now,
+        watchedSeconds: watchedSeconds,
+        maxReachedSeconds: maxReachedSeconds,
+        durationSeconds: effectiveDuration,
+        progressPercent: progressPercent,
+        videoCompleted: videoCompleted,
+        quizScore: quizScore,
+        quizTotal: quizTotal,
+        quizPassed: quizPassed,
+        status: status,
+        completedAt: completedAt,
+        signatureCompleted: signatureCompleted,
+        signatureDataUrl: signatureDataUrl,
+      },
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleSubmitQuiz_(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const emp = findEmployeeByCode_(ss, body.code);
+    const courseId = String(body.courseId || '').trim();
+    const courses = loadCourses_(ss, false);
+    const course = courses.find(function (c) {
+      return c.id === courseId;
+    });
+    if (!course) {
+      throw new Error('해당 교육 과정을 찾을 수 없습니다.');
+    }
+
+    const quizzes = loadQuizzesByCourse_(ss, courseId, true);
+    if (quizzes.length === 0) {
+      throw new Error('이 교육에는 등록된 퀴즈가 없습니다.');
+    }
+
+    const records = loadRecords_(ss);
+    const existing = records.find(function (rec) {
+      return rec.empId === emp.empId && rec.courseId === courseId;
+    });
+
+    if (!existing || !existing.videoCompleted) {
+      throw new Error('영상을 기준 시청률 이상 시청한 후 퀴즈를 제출할 수 있습니다.');
+    }
+
+    const submitted = Array.isArray(body.answers) ? body.answers : [];
+    let correctCount = 0;
+    const results = quizzes.map(function (q, idx) {
+      const selected = toNumber_(submitted[idx], 0);
+      const isCorrect = selected === q.answerIndex;
+      if (isCorrect) correctCount++;
+      return {
+        questionNo: q.questionNo,
+        selected: selected,
+        correctAnswer: q.answerIndex,
+        isCorrect: isCorrect,
+        explanation: q.explanation,
+      };
+    });
+
+    const total = quizzes.length;
+    const scorePercent = Math.round((correctCount / total) * 100);
+    const passed = scorePercent >= course.passScorePercent;
+    const now = nowKstString_();
+
+    const finalPassed = existing.quizPassed || passed;
+    const bestScore = Math.max(existing.quizScore || 0, correctCount);
+    const signatureCompleted = Boolean(existing.signatureCompleted);
+    const signatureDataUrl = existing.signatureDataUrl || '';
+    const status = finalPassed ? (signatureCompleted ? '이수완료' : '서명대기') : '퀴즈대기';
+    const completedAt = existing.completedAt || (finalPassed && signatureCompleted ? now : '');
+
+    const sheet = ss.getSheetByName(SHEET_NAMES.RECORDS);
+    const rowData = [
+      existing.recordId,
+      course.id,
+      course.title,
+      emp.empId,
+      emp.name,
+      emp.department,
+      emp.position,
+      existing.firstAccessAt,
+      now,
+      existing.watchedSeconds,
+      existing.maxReachedSeconds,
+      existing.durationSeconds,
+      existing.progressPercent,
+      true,
+      bestScore,
+      total,
+      finalPassed,
+      status,
+      completedAt,
+      signatureCompleted,
+      signatureDataUrl,
+    ];
+    sheet.getRange(existing.rowIndex, 1, 1, rowData.length).setValues([rowData]);
+
+    return jsonResponse_({
+      ok: true,
+      quizResult: {
+        correctCount: correctCount,
+        total: total,
+        scorePercent: scorePercent,
+        passScorePercent: course.passScorePercent,
+        passed: passed,
+        results: results,
+      },
+      record: {
+        recordId: existing.recordId,
+        courseId: course.id,
+        courseTitle: course.title,
+        empId: emp.empId,
+        name: emp.name,
+        department: emp.department,
+        position: emp.position,
+        firstAccessAt: existing.firstAccessAt,
+        lastAccessAt: now,
+        watchedSeconds: existing.watchedSeconds,
+        maxReachedSeconds: existing.maxReachedSeconds,
+        durationSeconds: existing.durationSeconds,
+        progressPercent: existing.progressPercent,
+        videoCompleted: true,
+        quizScore: bestScore,
+        quizTotal: total,
+        quizPassed: finalPassed,
+        status: status,
+        completedAt: completedAt,
+        signatureCompleted: signatureCompleted,
+        signatureDataUrl: signatureDataUrl,
+      },
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleSubmitSignature_(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const emp = findEmployeeByCode_(ss, body.code);
+    const courseId = String(body.courseId || '').trim();
+    const signatureDataUrl = String(body.signatureDataUrl || '').trim();
+
+    if (!signatureDataUrl || signatureDataUrl.indexOf('data:image/') !== 0) {
+      throw new Error('유효한 전자서명 데이터가 아닙니다. 서명을 입력해 주세요.');
+    }
+    if (signatureDataUrl.length > 48000) {
+      throw new Error('서명 이미지 크기가 너무 큽니다. 다시 서명해 주세요.');
+    }
+
+    const courses = loadCourses_(ss, false);
+    const course = courses.find(function (c) {
+      return c.id === courseId;
+    });
+    if (!course) {
+      throw new Error('해당 교육 과정을 찾을 수 없습니다.');
+    }
+
+    const quizzes = loadQuizzesByCourse_(ss, courseId, false);
+    const hasQuiz = quizzes.length > 0;
+    const records = loadRecords_(ss);
+    const existing = records.find(function (rec) {
+      return rec.empId === emp.empId && rec.courseId === courseId;
+    });
+
+    if (!existing || !existing.videoCompleted) {
+      throw new Error('영상 시청을 먼저 완료해 주세요.');
+    }
+    if (hasQuiz && !existing.quizPassed) {
+      throw new Error('이수 확인 퀴즈를 통과한 후 전자서명을 제출할 수 있습니다.');
+    }
+
+    const now = nowKstString_();
+    const completedAt = existing.completedAt || now;
+    const sheet = ss.getSheetByName(SHEET_NAMES.RECORDS);
+
+    const rowData = [
+      existing.recordId,
+      course.id,
+      course.title,
+      emp.empId,
+      emp.name,
+      emp.department,
+      emp.position,
+      existing.firstAccessAt,
+      now,
+      existing.watchedSeconds,
+      existing.maxReachedSeconds,
+      existing.durationSeconds,
+      existing.progressPercent,
+      true,
+      existing.quizScore,
+      existing.quizTotal,
+      existing.quizPassed,
+      '이수완료',
+      completedAt,
+      true,
+      signatureDataUrl,
+    ];
+    sheet.getRange(existing.rowIndex, 1, 1, rowData.length).setValues([rowData]);
+
+    return jsonResponse_({
+      ok: true,
+      record: {
+        recordId: existing.recordId,
+        courseId: course.id,
+        courseTitle: course.title,
+        empId: emp.empId,
+        name: emp.name,
+        department: emp.department,
+        position: emp.position,
+        firstAccessAt: existing.firstAccessAt,
+        lastAccessAt: now,
+        watchedSeconds: existing.watchedSeconds,
+        maxReachedSeconds: existing.maxReachedSeconds,
+        durationSeconds: existing.durationSeconds,
+        progressPercent: existing.progressPercent,
+        videoCompleted: true,
+        quizScore: existing.quizScore,
+        quizTotal: existing.quizTotal,
+        quizPassed: existing.quizPassed,
+        status: '이수완료',
+        completedAt: completedAt,
+        signatureCompleted: true,
+        signatureDataUrl: signatureDataUrl,
+      },
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function assertAdmin_(body) {
+  const pin = String(body.adminPin || '').trim();
+  if (!pin || pin !== getAdminPin_()) {
+    throw new Error('관리자 비밀번호가 올바르지 않습니다.');
+  }
+}
+
+function handleAdminLogin_(body) {
+  assertAdmin_(body);
+  return jsonResponse_({ ok: true });
+}
+
+function handleAdminDashboard_(body) {
+  assertAdmin_(body);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const empData = loadEmployees_(ss);
+  const courses = loadCourses_(ss, true);
+  const records = loadRecords_(ss);
+
+  const coursesWithQuizzes = courses.map(function (c) {
+    return Object.assign({}, c, {
+      quizzes: loadQuizzesByCourse_(ss, c.id, true),
+    });
+  });
+
+  // 보안상 직원 출퇴근번호는 마스킹하여 반환 (예: **07)
+  const safeEmployees = empData.employees.map(function (emp) {
+    return {
+      empId: emp.empId,
+      name: emp.name,
+      position: emp.position,
+      department: emp.department,
+      status: emp.status,
+      maskedCode: emp.code ? '**' + emp.code.slice(-2) : '----',
+    };
+  });
+
+  return jsonResponse_({
+    ok: true,
+    spreadsheetUrl: ss.getUrl(),
+    employeeSyncReady: empData.ready,
+    employees: safeEmployees,
+    courses: coursesWithQuizzes,
+    records: records,
+  });
+}
+
+function handleAdminSaveCourse_(body) {
+  assertAdmin_(body);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const course = body.course || {};
+    const quizzes = Array.isArray(body.quizzes) ? body.quizzes : [];
+
+    const courseSheet = ss.getSheetByName(SHEET_NAMES.COURSES);
+    const quizSheet = ss.getSheetByName(SHEET_NAMES.QUIZZES);
+    const existingCourses = loadCourses_(ss, true);
+
+    const courseId = String(course.id || '').trim() || 'EDU-' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd-HHmm');
+    const existing = existingCourses.find(function (c) {
+      return c.id === courseId;
+    });
+
+    const rowData = [
+      courseId,
+      String(course.title || '').trim(),
+      String(course.description || '').trim(),
+      String(course.videoType || 'youtube').trim().toLowerCase(),
+      String(course.videoUrl || '').trim(),
+      toNumber_(course.durationSeconds, 0),
+      toNumber_(course.minWatchRatio, 90),
+      toNumber_(course.passScorePercent, 60),
+      String(course.dueDate || '').trim(),
+      course.active !== false,
+      existing ? existing.createdAt : todayKstString_(),
+      String(course.category || '정기안전교육').trim(),
+    ];
+
+    if (!rowData[1] || !rowData[4]) {
+      throw new Error('교육명과 영상 URL은 필수입니다.');
+    }
+
+    if (existing) {
+      courseSheet.getRange(existing.rowIndex, 1, 1, rowData.length).setValues([rowData]);
+    } else {
+      courseSheet.appendRow(rowData);
+    }
+
+    // 기존 해당 교육의 퀴즈 문항 삭제 후 새로 저장
+    if (quizSheet.getLastRow() >= 2) {
+      const allQuizRows = quizSheet.getRange(2, 1, quizSheet.getLastRow() - 1, 9).getValues();
+      const keptRows = allQuizRows.filter(function (r) {
+        return String(r[0] || '').trim() !== courseId;
+      });
+      quizSheet.getRange(2, 1, quizSheet.getLastRow() - 1, 9).clearContent();
+      if (keptRows.length > 0) {
+        quizSheet.getRange(2, 1, keptRows.length, 9).setValues(keptRows);
+      }
+    }
+
+    quizzes.forEach(function (q, idx) {
+      const opts = Array.isArray(q.options) ? q.options : [];
+      quizSheet.appendRow([
+        courseId,
+        idx + 1,
+        String(q.question || '').trim(),
+        String(opts[0] || '').trim(),
+        String(opts[1] || '').trim(),
+        String(opts[2] || '').trim(),
+        String(opts[3] || '').trim(),
+        toNumber_(q.answerIndex, 1),
+        String(q.explanation || '').trim(),
+      ]);
+    });
+
+    return jsonResponse_({ ok: true, courseId: courseId });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAdminToggleCourse_(body) {
+  assertAdmin_(body);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const courseId = String(body.courseId || '').trim();
+    const courses = loadCourses_(ss, true);
+    const target = courses.find(function (c) {
+      return c.id === courseId;
+    });
+    if (!target) throw new Error('교육을 찾을 수 없습니다.');
+
+    const sheet = ss.getSheetByName(SHEET_NAMES.COURSES);
+    const nextActive = !target.active;
+    sheet.getRange(target.rowIndex, 10).setValue(nextActive);
+    return jsonResponse_({ ok: true, courseId: courseId, active: nextActive });
+  } finally {
+    lock.releaseLock();
+  }
+}
