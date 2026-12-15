@@ -43,6 +43,10 @@ export interface LocalizedUiText {
   signCompletedAt: string;
   signPlaceholder: string;
   signClearBtn: string;
+  signExpandBtn: string;
+  signModalTitle: string;
+  signModalApplyBtn: string;
+  signModalCancelBtn: string;
   signAgreeText: (name: string) => string;
   signNeedStroke: string;
   signNeedAgree: string;
@@ -81,6 +85,10 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     signCompletedAt: '최종 이수 일시',
     signPlaceholder: '여기에 손가락 또는 마우스로 서명해 주세요',
     signClearBtn: '지우기',
+    signExpandBtn: '화면 고정·크게 서명',
+    signModalTitle: '화면 고정 서명 (스크롤 잠금)',
+    signModalApplyBtn: '서명 적용하기',
+    signModalCancelBtn: '닫기',
     signAgreeText: (name) =>
       `본인(${name})은 본 안전보건교육 영상을 직접 시청하고 확인 평가를 완료하였으며, 교육 내용을 현장에서 준수할 것을 확인합니다.`,
     signNeedStroke: '서명란에 본인 서명을 입력해 주세요.',
@@ -118,6 +126,10 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     signCompletedAt: '结业完成时间',
     signPlaceholder: '请在此处使用手指或鼠标手写签名',
     signClearBtn: '清除',
+    signExpandBtn: '全屏锁定签名',
+    signModalTitle: '全屏锁定签名（防止页面滑动）',
+    signModalApplyBtn: '应用签名',
+    signModalCancelBtn: '关闭',
     signAgreeText: (name) =>
       `本人（${name}）确认已亲自观看本次安全教育视频并完成确认测验，并将在工作现场严格遵守安全守则。`,
     signNeedStroke: '请在签名区输入本人签名。',
@@ -155,6 +167,10 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     signCompletedAt: 'সমাপ্তির সময়',
     signPlaceholder: 'এখানে আঙুল বা মাউস দিয়ে স্বাক্ষর করুন',
     signClearBtn: 'মুছে ফেলুন',
+    signExpandBtn: 'বড় স্ক্রিনে স্বাক্ষর',
+    signModalTitle: 'স্ক্রিন লক স্বাক্ষর (নড়বে না)',
+    signModalApplyBtn: 'স্বাক্ষর প্রয়োগ করুন',
+    signModalCancelBtn: 'বন্ধ করুন',
     signAgreeText: (name) =>
       `আমি (${name}) নিশ্চিত করছি যে আমি নিজে এই নিরাপত্তা প্রশিক্ষণ ভিডিওটি দেখেছি ও কুইজ সম্পন্ন করেছি এবং কর্মক্ষেত্রে নিরাপত্তা বিধি মেনে চলব।`,
     signNeedStroke: 'অনুগ্রহ করে স্বাক্ষরের ঘরে আপনার স্বাক্ষর দিন।',
