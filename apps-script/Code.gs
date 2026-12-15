@@ -15,11 +15,15 @@
 
 const SHEET_NAMES = {
   EMPLOYEES: '직원명단',
+  EXCLUDED: '제외대상',
   COURSES: '교육과정',
   QUIZZES: '퀴즈문항',
   RECORDS: '시청및이수기록',
   SUMMARY: '교육이수현황',
 };
+
+const PERMANENT_EXCLUDED_IDS = ['E003', 'E017'];
+const PERMANENT_EXCLUDED_NAMES = ['이은규', '김선재'];
 
 const DEFAULT_ADMIN_PIN = 'admin2026';
 
@@ -126,6 +130,29 @@ function doPost(e) {
   }
 }
 
+function loadExcluded_(ss) {
+  const ids = {};
+  const names = {};
+  PERMANENT_EXCLUDED_IDS.forEach(function (id) {
+    ids[id] = true;
+  });
+  PERMANENT_EXCLUDED_NAMES.forEach(function (n) {
+    names[n] = true;
+  });
+
+  const exSheet = ss.getSheetByName(SHEET_NAMES.EXCLUDED);
+  if (exSheet && exSheet.getLastRow() >= 2) {
+    const rows = exSheet.getRange(2, 1, exSheet.getLastRow() - 1, 2).getDisplayValues();
+    rows.forEach(function (r) {
+      const id = String(r[0] || '').trim();
+      const name = String(r[1] || '').trim();
+      if (id) ids[id] = true;
+      if (name) names[name] = true;
+    });
+  }
+  return { ids: ids, names: names };
+}
+
 /**
  * 직원명단 시트 로드 (A~F열만 참조: 사번, 이름, 직급, 부서, 출퇴근번호, 상태)
  */
@@ -151,6 +178,7 @@ function loadEmployees_(ss) {
     };
   }
 
+  const excluded = loadExcluded_(ss);
   const employees = [];
   for (let i = 1; i < displayValues.length; i++) {
     const row = displayValues[i];
@@ -163,6 +191,7 @@ function loadEmployees_(ss) {
 
     if (!empId || !name) continue;
     if (status && status !== '재직') continue;
+    if (excluded.ids[empId] || excluded.names[name]) continue;
 
     employees.push({
       empId: empId,
