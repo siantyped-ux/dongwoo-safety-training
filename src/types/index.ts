@@ -7,6 +7,7 @@ export interface Employee {
   name: string;
   position: string;
   department: string;
+  nationality?: string;
   status?: string;
   maskedCode?: string;
 }
@@ -35,11 +36,21 @@ export interface TrainingRecord {
   signatureDataUrl?: string;
 }
 
+export interface QuizTranslation {
+  question: string;
+  options: string[];
+}
+
 export interface QuizQuestion {
   courseId: string;
   questionNo: number;
   question: string;
   options: string[];
+  translations?: {
+    ko?: QuizTranslation;
+    zh?: QuizTranslation;
+    bn?: QuizTranslation;
+  };
   answerIndex?: number; // 1-based, 관리자 화면에서만 존재
   explanation?: string;
 }
@@ -68,6 +79,11 @@ export interface QuizItemResult {
   correctAnswer: number;
   isCorrect: boolean;
   explanation: string;
+  explanations?: {
+    ko?: string;
+    zh?: string;
+    bn?: string;
+  };
 }
 
 export interface QuizSubmitResult {

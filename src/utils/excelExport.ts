@@ -24,6 +24,7 @@ export async function exportTrainingExcel(
     const row: Record<string, string | number> = {
       사번: emp.empId,
       이름: emp.name,
+      국적: emp.nationality || '내국인',
       부서: emp.department || '-',
       직급: emp.position || '-',
     };

@@ -167,7 +167,8 @@ function loadEmployees_(ss) {
     return { ready: false, employees: [], error: '직원명단 시트가 비어 있습니다.' };
   }
 
-  const displayValues = sheet.getRange(1, 1, Math.min(lastRow, 200), 6).getDisplayValues();
+  const colCount = Math.max(7, Math.min(sheet.getLastColumn(), 7));
+  const displayValues = sheet.getRange(1, 1, Math.min(lastRow, 200), colCount).getDisplayValues();
   const firstCell = String(displayValues[0][0] || '').trim();
 
   if (firstCell.indexOf('#REF!') === 0 || firstCell.indexOf('#ERROR!') === 0 || firstCell === '') {
@@ -188,6 +189,7 @@ function loadEmployees_(ss) {
     const department = String(row[3] || '').trim();
     const code = normalizeCode_(row[4]);
     const status = String(row[5] || '').trim();
+    const nationality = String(row[6] || '').trim() || '내국인';
 
     if (!empId || !name) continue;
     if (status && status !== '재직') continue;
@@ -200,6 +202,7 @@ function loadEmployees_(ss) {
       department: department,
       code: code,
       status: status || '재직',
+      nationality: nationality,
     });
   }
 
@@ -260,31 +263,71 @@ function loadCourses_(ss, includeInactive) {
   return list;
 }
 
+function safeTranslate_(text, targetLang) {
+  const s = String(text || '').trim();
+  if (!s) return '';
+  try {
+    return LanguageApp.translate(s, 'ko', targetLang);
+  } catch (e) {
+    return s;
+  }
+}
+
 function loadQuizzesByCourse_(ss, courseId, includeAnswer) {
   const sheet = ss.getSheetByName(SHEET_NAMES.QUIZZES);
   if (!sheet || sheet.getLastRow() < 2) return [];
-  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 9).getValues();
+  const maxCols = Math.max(9, Math.min(sheet.getLastColumn(), 21));
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, maxCols).getValues();
   const list = [];
 
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     if (String(r[0] || '').trim() !== courseId) continue;
+
+    const koQ = String(r[2] || '').trim();
+    const koOpts = [
+      String(r[3] || '').trim(),
+      String(r[4] || '').trim(),
+      String(r[5] || '').trim(),
+      String(r[6] || '').trim(),
+    ].filter(function (opt) {
+      return opt !== '';
+    });
+    const koExp = String(r[8] || '').trim();
+
+    const zhQ = String(r[9] || '').trim() || safeTranslate_(koQ, 'zh-CN');
+    const zhOpts = koOpts.map(function (opt, idx) {
+      const val = String(r[10 + idx] || '').trim();
+      return val || safeTranslate_(opt, 'zh-CN');
+    });
+    const zhExp = includeAnswer ? String(r[14] || '').trim() || safeTranslate_(koExp, 'zh-CN') : '';
+
+    const bnQ = String(r[15] || '').trim() || safeTranslate_(koQ, 'bn');
+    const bnOpts = koOpts.map(function (opt, idx) {
+      const val = String(r[16 + idx] || '').trim();
+      return val || safeTranslate_(opt, 'bn');
+    });
+    const bnExp = includeAnswer ? String(r[20] || '').trim() || safeTranslate_(koExp, 'bn') : '';
+
     const item = {
       courseId: courseId,
       questionNo: toNumber_(r[1], list.length + 1),
-      question: String(r[2] || '').trim(),
-      options: [
-        String(r[3] || '').trim(),
-        String(r[4] || '').trim(),
-        String(r[5] || '').trim(),
-        String(r[6] || '').trim(),
-      ].filter(function (opt) {
-        return opt !== '';
-      }),
+      question: koQ,
+      options: koOpts,
+      translations: {
+        ko: { question: koQ, options: koOpts },
+        zh: { question: zhQ, options: zhOpts },
+        bn: { question: bnQ, options: bnOpts },
+      },
     };
     if (includeAnswer) {
       item.answerIndex = toNumber_(r[7], 1); // 1-based
-      item.explanation = String(r[8] || '').trim();
+      item.explanation = koExp;
+      item.explanations = {
+        ko: koExp,
+        zh: zhExp,
+        bn: bnExp,
+      };
     }
     list.push(item);
   }
@@ -376,6 +419,7 @@ function handleLogin_(body) {
       name: emp.name,
       position: emp.position,
       department: emp.department,
+      nationality: emp.nationality,
     },
     courses: enrichedCourses,
   });
@@ -581,6 +625,7 @@ function handleSubmitQuiz_(body) {
         correctAnswer: q.answerIndex,
         isCorrect: isCorrect,
         explanation: q.explanation,
+        explanations: q.explanations || { ko: q.explanation, zh: q.explanation, bn: q.explanation },
       };
     });
 
@@ -792,6 +837,7 @@ function handleAdminDashboard_(body) {
       position: emp.position,
       department: emp.department,
       status: emp.status,
+      nationality: emp.nationality,
       maskedCode: emp.code ? '**' + emp.code.slice(-2) : '----',
     };
   });
@@ -849,30 +895,56 @@ function handleAdminSaveCourse_(body) {
       courseSheet.appendRow(rowData);
     }
 
-    // 기존 해당 교육의 퀴즈 문항 삭제 후 새로 저장
+    // 기존 해당 교육의 퀴즈 문항 삭제 후 새로 저장 (21열: 한·중·방글라데시 자동번역 포함)
+    const quizCols = 21;
     if (quizSheet.getLastRow() >= 2) {
-      const allQuizRows = quizSheet.getRange(2, 1, quizSheet.getLastRow() - 1, 9).getValues();
-      const keptRows = allQuizRows.filter(function (r) {
-        return String(r[0] || '').trim() !== courseId;
-      });
-      quizSheet.getRange(2, 1, quizSheet.getLastRow() - 1, 9).clearContent();
+      const readCols = Math.min(quizCols, Math.max(9, quizSheet.getLastColumn()));
+      const allQuizRows = quizSheet.getRange(2, 1, quizSheet.getLastRow() - 1, readCols).getValues();
+      const keptRows = allQuizRows
+        .filter(function (r) {
+          return String(r[0] || '').trim() !== courseId;
+        })
+        .map(function (r) {
+          while (r.length < quizCols) r.push('');
+          return r;
+        });
+      quizSheet.getRange(2, 1, quizSheet.getLastRow() - 1, Math.max(readCols, quizCols)).clearContent();
       if (keptRows.length > 0) {
-        quizSheet.getRange(2, 1, keptRows.length, 9).setValues(keptRows);
+        quizSheet.getRange(2, 1, keptRows.length, quizCols).setValues(keptRows);
       }
     }
 
     quizzes.forEach(function (q, idx) {
       const opts = Array.isArray(q.options) ? q.options : [];
+      const koQ = String(q.question || '').trim();
+      const o1 = String(opts[0] || '').trim();
+      const o2 = String(opts[1] || '').trim();
+      const o3 = String(opts[2] || '').trim();
+      const o4 = String(opts[3] || '').trim();
+      const koExp = String(q.explanation || '').trim();
+
       quizSheet.appendRow([
         courseId,
         idx + 1,
-        String(q.question || '').trim(),
-        String(opts[0] || '').trim(),
-        String(opts[1] || '').trim(),
-        String(opts[2] || '').trim(),
-        String(opts[3] || '').trim(),
+        koQ,
+        o1,
+        o2,
+        o3,
+        o4,
         toNumber_(q.answerIndex, 1),
-        String(q.explanation || '').trim(),
+        koExp,
+        safeTranslate_(koQ, 'zh-CN'),
+        safeTranslate_(o1, 'zh-CN'),
+        safeTranslate_(o2, 'zh-CN'),
+        safeTranslate_(o3, 'zh-CN'),
+        safeTranslate_(o4, 'zh-CN'),
+        safeTranslate_(koExp, 'zh-CN'),
+        safeTranslate_(koQ, 'bn'),
+        safeTranslate_(o1, 'bn'),
+        safeTranslate_(o2, 'bn'),
+        safeTranslate_(o3, 'bn'),
+        safeTranslate_(o4, 'bn'),
+        safeTranslate_(koExp, 'bn'),
       ]);
     });
 

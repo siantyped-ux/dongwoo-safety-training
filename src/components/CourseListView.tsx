@@ -37,13 +37,18 @@ export function CourseListView({
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-xs font-medium text-brand-200">
-              {employee.department || '전사'} · {employee.position || '직원'} ({employee.empId})
+              {employee.department || '전사'} · {employee.position || '직원'} ({employee.empId}
+              {employee.nationality ? ` · ${employee.nationality}` : ''})
             </p>
             <h1 className="mt-1 text-xl font-bold sm:text-2xl">
               {employee.name}님, 안녕하세요!
             </h1>
             <p className="mt-1 text-xs text-brand-100 sm:text-sm">
-              Welcome, {employee.name}. 아래 필수 안전교육 영상을 시청하고 확인 퀴즈를 완료해 주세요.
+              {employee.nationality === '중국'
+                ? '您好！请观看下方安全教育视频并完成中文测验和电子签名。'
+                : employee.nationality === '방글라데시'
+                  ? 'স্বাগতম! নিচের নিরাপত্তা প্রশিক্ষণ ভিডিওটি দেখুন এবং বাংলা কুইজ ও স্বাক্ষর সম্পন্ন করুন।'
+                  : '아래 필수 안전교육 영상을 시청하고 확인 퀴즈와 전자서명을 완료해 주세요.'}
             </p>
           </div>
 

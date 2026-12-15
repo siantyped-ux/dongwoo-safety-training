@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Award, CheckCircle2, Eraser, Loader2, Lock, PenTool } from 'lucide-react';
 import type { Employee, TrainingRecord } from '../types';
+import { UI_TEXT, type QuizLang } from '../utils/i18n';
 
 interface SignaturePanelProps {
   employee: Employee;
   hasQuiz: boolean;
   record: TrainingRecord | null;
+  lang: QuizLang;
   onSubmitSignature: (signatureDataUrl: string) => Promise<void>;
   onBackToList: () => void;
 }
@@ -14,6 +16,7 @@ export function SignaturePanel({
   employee,
   hasQuiz,
   record,
+  lang,
   onSubmitSignature,
   onBackToList,
 }: SignaturePanelProps) {
@@ -24,6 +27,7 @@ export function SignaturePanel({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  const t = UI_TEXT[lang];
   const videoCompleted = Boolean(record?.videoCompleted);
   const quizCompleted = !hasQuiz || Boolean(record?.quizPassed);
   const unlocked = videoCompleted && quizCompleted;
@@ -103,11 +107,11 @@ export function SignaturePanel({
 
   const handleSubmit = async () => {
     if (!hasStroke) {
-      setError('서명란에 본인 서명을 입력해 주세요. (Please sign above.)');
+      setError(t.signNeedStroke);
       return;
     }
     if (!agreed) {
-      setError('교육 이수 확인 동의에 체크해 주세요. (Please check the confirmation box.)');
+      setError(t.signNeedAgree);
       return;
     }
     setSubmitting(true);
@@ -128,17 +132,15 @@ export function SignaturePanel({
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-ink-900 sm:text-lg">
             <PenTool className="h-5 w-5 text-brand-600" />
-            참석 확인 전자서명 / Attendance Signature
+            {t.signTitle}
           </h2>
-          <p className="mt-0.5 text-xs text-ink-500">
-            법정 안전보건교육 이수 증빙을 위해 본인 자필 서명을 입력해 주세요.
-          </p>
+          <p className="mt-0.5 text-xs text-ink-500">{t.signSub}</p>
         </div>
 
         {alreadySigned && (
           <span className="inline-flex items-center gap-1 rounded-full bg-safe-50 px-3 py-1 text-xs font-bold text-safe-700">
             <Award className="h-4 w-4" />
-            최종 이수 완료
+            {t.signDoneBadge}
           </span>
         )}
       </div>
@@ -149,27 +151,17 @@ export function SignaturePanel({
             <Lock className="h-5 w-5" />
           </div>
           <p className="mt-3 text-sm font-bold text-ink-800">
-            {hasQuiz
-              ? '영상 시청과 확인 퀴즈를 모두 통과하면 서명란이 열립니다'
-              : '영상 시청을 완료하면 서명란이 열립니다'}
-          </p>
-          <p className="mt-1 text-xs text-ink-500">
-            Complete the video and quiz first to unlock the attendance signature.
+            {hasQuiz ? t.signLockedWithQuiz : t.signLockedVideoOnly}
           </p>
         </div>
       ) : alreadySigned ? (
         <div className="mt-5 space-y-4">
           <div className="rounded-2xl border border-safe-100 bg-safe-50 p-5 text-center">
             <CheckCircle2 className="mx-auto h-10 w-10 text-safe-600" />
-            <h3 className="mt-2 text-lg font-bold text-safe-700">
-              안전교육 이수 및 본인 서명이 완료되었습니다!
-            </h3>
-            <p className="mt-1 text-xs text-safe-700/85">
-              Training completed and signed. Thank you, {employee.name}.
-            </p>
+            <h3 className="mt-2 text-lg font-bold text-safe-700">{t.signDoneHeading}</h3>
             {record?.completedAt && (
               <p className="mt-1.5 text-xs font-semibold text-safe-700">
-                최종 이수 일시: {record.completedAt}
+                {t.signCompletedAt}: {record.completedAt}
               </p>
             )}
 
@@ -181,7 +173,7 @@ export function SignaturePanel({
                   className="h-20 w-auto object-contain"
                 />
                 <p className="mt-1 text-xs text-ink-500">
-                  서명자: {employee.name} ({employee.empId})
+                  {employee.name} ({employee.empId})
                 </p>
               </div>
             )}
@@ -193,7 +185,7 @@ export function SignaturePanel({
               onClick={onBackToList}
               className="rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-800"
             >
-              교육 목록으로 돌아가기
+              {t.backToListBtn}
             </button>
           </div>
         </div>
@@ -213,9 +205,7 @@ export function SignaturePanel({
             {!hasStroke && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-ink-400">
                 <PenTool className="h-6 w-6 opacity-50" />
-                <p className="mt-1.5 text-xs font-medium">
-                  여기에 손가락 또는 마우스로 서명해 주세요 (Sign here)
-                </p>
+                <p className="mt-1.5 text-xs font-medium">{t.signPlaceholder}</p>
               </div>
             )}
             <button
@@ -224,7 +214,7 @@ export function SignaturePanel({
               className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-lg border border-surface-200 bg-white/95 px-2.5 py-1 text-xs font-semibold text-ink-600 shadow-xs hover:bg-surface-100"
             >
               <Eraser className="h-3.5 w-3.5" />
-              지우기
+              {t.signClearBtn}
             </button>
           </div>
 
@@ -238,15 +228,7 @@ export function SignaturePanel({
               }}
               className="mt-0.5 h-4 w-4 accent-brand-700"
             />
-            <span className="leading-relaxed">
-              본인(<strong>{employee.name}</strong>)은 본 안전보건교육 영상을 직접 시청하고
-              확인 평가를 완료하였으며, 교육 내용을 현장에서 준수할 것을 확인합니다.
-              <br />
-              <span className="text-ink-500">
-                I confirm that I personally completed this safety training and understand the
-                safety rules.
-              </span>
-            </span>
+            <span className="leading-relaxed">{t.signAgreeText(employee.name)}</span>
           </label>
 
           {error && (
@@ -264,12 +246,12 @@ export function SignaturePanel({
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>전자서명 및 최종 이수 기록 저장 중...</span>
+                <span>{t.signSubmittingBtn}</span>
               </>
             ) : (
               <>
                 <CheckCircle2 className="h-4 w-4" />
-                <span>서명 제출하고 최종 이수 완료 / Submit Signature</span>
+                <span>{t.signSubmitBtn}</span>
               </>
             )}
           </button>

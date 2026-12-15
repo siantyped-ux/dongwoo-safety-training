@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Calendar, CheckCircle2, Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Course, Employee, QuizQuestion, TrainingRecord } from '../types';
+import { nationalityToLang, UI_TEXT, type QuizLang } from '../utils/i18n';
 import { QuizPanel } from './QuizPanel';
 import { SignaturePanel } from './SignaturePanel';
 import { StatusBadge } from './ui/StatusBadge';
@@ -29,6 +30,11 @@ export function CoursePlayerView({
   const [saving, setSaving] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState('');
   const [error, setError] = useState('');
+  const [lang, setLang] = useState<QuizLang>(() => nationalityToLang(employee.nationality));
+
+  useEffect(() => {
+    setLang(nationalityToLang(employee.nationality));
+  }, [employee.nationality]);
 
   useEffect(() => {
     let active = true;
@@ -108,6 +114,7 @@ export function CoursePlayerView({
   const step1Done = Boolean(record?.videoCompleted);
   const step2Done = quizzes.length === 0 ? step1Done : Boolean(record?.quizPassed);
   const step3Done = Boolean(record?.signatureCompleted);
+  const t = UI_TEXT[lang];
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
@@ -123,7 +130,8 @@ export function CoursePlayerView({
 
         <div className="flex items-center gap-2 text-xs text-ink-500">
           <span>
-            수강자: <strong className="text-ink-800">{employee.name}</strong> ({employee.empId})
+            <strong className="text-ink-800">{employee.name}</strong> ({employee.empId}
+            {employee.nationality ? ` · ${employee.nationality}` : ''})
           </span>
           <StatusBadge status={record?.status ?? '미수강'} />
         </div>
@@ -153,9 +161,9 @@ export function CoursePlayerView({
       {/* 3단계 이수 증빙 진행 바 */}
       <div className="mt-4 grid grid-cols-3 gap-2">
         {[
-          { num: 1, title: '영상 시청', sub: 'Video', done: step1Done },
-          { num: 2, title: '확인 퀴즈', sub: 'Quiz', done: step2Done },
-          { num: 3, title: '전자서명', sub: 'Sign', done: step3Done },
+          { num: 1, title: t.step1, sub: 'Video', done: step1Done },
+          { num: 2, title: t.step2, sub: 'Quiz', done: step2Done },
+          { num: 3, title: t.step3, sub: 'Sign', done: step3Done },
         ].map((step) => (
           <div
             key={step.num}
@@ -203,6 +211,8 @@ export function CoursePlayerView({
             course={course}
             quizzes={quizzes}
             record={record}
+            lang={lang}
+            onChangeLang={setLang}
             onSubmitQuiz={handleSubmitQuiz}
             onBackToList={onBack}
           />
@@ -211,6 +221,7 @@ export function CoursePlayerView({
             employee={employee}
             hasQuiz={quizzes.length > 0}
             record={record}
+            lang={lang}
             onSubmitSignature={handleSubmitSignature}
             onBackToList={onBack}
           />
