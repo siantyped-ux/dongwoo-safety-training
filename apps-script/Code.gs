@@ -16,6 +16,7 @@
 const SHEET_NAMES = {
   EMPLOYEES: '직원명단',
   EXCLUDED: '제외대상',
+  NATIONALITIES: '직원국적',
   COURSES: '교육과정',
   QUIZZES: '퀴즈문항',
   RECORDS: '시청및이수기록',
@@ -153,8 +154,24 @@ function loadExcluded_(ss) {
   return { ids: ids, names: names };
 }
 
+function loadNationalityMap_(ss) {
+  const map = {};
+  const natSheet = ss.getSheetByName(SHEET_NAMES.NATIONALITIES);
+  if (natSheet && natSheet.getLastRow() >= 2) {
+    const rows = natSheet.getRange(2, 1, natSheet.getLastRow() - 1, 3).getDisplayValues();
+    rows.forEach(function (r) {
+      const id = String(r[0] || '').trim();
+      const nat = String(r[2] || '').trim();
+      if (id && nat) {
+        map[id] = nat;
+      }
+    });
+  }
+  return map;
+}
+
 /**
- * 직원명단 시트 로드 (A~F열만 참조: 사번, 이름, 직급, 부서, 출퇴근번호, 상태)
+ * 직원명단 시트 로드 (A~F열 연동 + 사번 기준 직원국적 매핑)
  */
 function loadEmployees_(ss) {
   const sheet = ss.getSheetByName(SHEET_NAMES.EMPLOYEES);
@@ -180,6 +197,7 @@ function loadEmployees_(ss) {
   }
 
   const excluded = loadExcluded_(ss);
+  const nationalityMap = loadNationalityMap_(ss);
   const employees = [];
   for (let i = 1; i < displayValues.length; i++) {
     const row = displayValues[i];
@@ -189,7 +207,7 @@ function loadEmployees_(ss) {
     const department = String(row[3] || '').trim();
     const code = normalizeCode_(row[4]);
     const status = String(row[5] || '').trim();
-    const nationality = String(row[6] || '').trim() || '내국인';
+    const nationality = nationalityMap[empId] || String(row[6] || '').trim() || '내국인';
 
     if (!empId || !name) continue;
     if (status && status !== '재직') continue;
