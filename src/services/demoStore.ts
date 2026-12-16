@@ -9,9 +9,8 @@ import type {
   QuizSubmitResult,
   TrainingRecord,
 } from '../types';
-import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 
-const STORAGE_KEY = 'dongwoo_safety_demo_v4';
+const STORAGE_KEY = 'dongwoo_safety_demo_v5';
 const DEMO_ADMIN_PIN = 'admin2026';
 
 interface DemoEmployee extends Employee {
@@ -36,7 +35,6 @@ function nowString(): string {
 }
 
 function createInitialDemoState(): DemoState {
-  const nextSchedule = getNextMonthlyTrainingSchedule();
   return {
     employees: [
       {
@@ -69,21 +67,6 @@ function createInitialDemoState(): DemoState {
     ],
     courses: [
       {
-        id: 'EDU-2026-MEET-01',
-        title: '[매월 정기] 마지막 주 월요일 오후 4:00~5:00 안전보건교육 (Google Meet)',
-        description:
-          '매월 마지막 주 월요일 오후 4:00 ~ 5:00 진행되는 사내 정기 산업안전보건교육입니다. Google Meet 화상회의실에 카메라를 켜고 입장한 뒤, 교육 종료 후 확인 퀴즈와 본인 전자서명을 완료하세요.',
-        videoType: 'meet',
-        videoUrl: 'https://meet.google.com/new',
-        durationSeconds: 3600,
-        minWatchRatio: 100,
-        passScorePercent: 70,
-        dueDate: nextSchedule.dateIso,
-        category: '비대면실시간교육',
-        active: true,
-        createdAt: '2026-12-16',
-      },
-      {
         id: 'EDU-2026-ALWAYS-01',
         title: '[상시 필수 ①] 직장 내 성희롱 예방교육 (1시간 · 고용노동부 공식)',
         description:
@@ -93,7 +76,7 @@ function createInitialDemoState(): DemoState {
         durationSeconds: 3589,
         minWatchRatio: 90,
         passScorePercent: 70,
-        dueDate: '2026-12-31',
+        dueDate: '2027-12-31',
         category: '상시 법정의무교육',
         active: true,
         createdAt: '2026-12-16',
@@ -108,7 +91,7 @@ function createInitialDemoState(): DemoState {
         durationSeconds: 1057,
         minWatchRatio: 90,
         passScorePercent: 70,
-        dueDate: '2026-12-31',
+        dueDate: '2027-12-31',
         category: '상시 법정의무교육',
         active: true,
         createdAt: '2026-12-16',
@@ -123,7 +106,7 @@ function createInitialDemoState(): DemoState {
         durationSeconds: 841,
         minWatchRatio: 90,
         passScorePercent: 70,
-        dueDate: '2026-12-31',
+        dueDate: '2027-12-31',
         category: '상시 법정의무교육',
         active: true,
         createdAt: '2026-12-16',
@@ -138,75 +121,13 @@ function createInitialDemoState(): DemoState {
         durationSeconds: 977,
         minWatchRatio: 90,
         passScorePercent: 70,
-        dueDate: '2026-12-31',
+        dueDate: '2027-12-31',
         category: '상시 법정의무교육',
         active: true,
         createdAt: '2026-12-16',
       },
     ],
     quizzes: [
-      {
-        courseId: 'EDU-2026-MEET-01',
-        questionNo: 1,
-        question: '작업 시작 전 실시하는 TBM(작업 전 안전점검회의)의 가장 올바른 목적은?',
-        options: [
-          '퇴근 시간을 미리 확인하기 위함이다',
-          '당일 작업 내용과 유해·위험요인, 안전대책을 작업자 전원이 미리 공유하기 위함이다',
-          '관리자 혼자 서류만 작성하는 형식적인 절차이다',
-          '사고가 발생한 뒤에만 모이는 회의이다',
-        ],
-        answerIndex: 2,
-        explanation:
-          'TBM은 작업 전 전 직원이 모여 당일 위험요인과 안전수칙을 미리 공유해 산업재해를 예방하는 활동입니다.',
-        translations: {
-          zh: {
-            question: '作业开始前进行的TBM（班前安全会）最正确的目的是什么？',
-            options: [
-              '提前确认下班时间',
-              '全体作业人员在作业前共同分享当天作业内容、危险因素及安全对策',
-              '仅由管理员独自填写文件的形式化程序',
-              '仅在事故发生后才召开的会议',
-            ],
-          },
-          bn: {
-            question: 'কাজ শুরুর আগে পরিচালিত TBM (নিরাপত্তা বৈঠক)-এর সবচেয়ে সঠিক উদ্দেশ্য কী?',
-            options: [
-              'আগে থেকে ছুটির সময় নিশ্চিত করা',
-              'কাজ শুরুর আগে দিনের কাজের বিবরণ, ঝুঁকি ও নিরাপত্তা ব্যবস্থা সকল কর্মী মিলে শেয়ার করা',
-              'শুধু ম্যানেজার একা কাগজপত্র লেখার আনুষ্ঠানিকতা',
-              'শুধুমাত্র দুর্ঘটনা ঘটার পর অনুষ্ঠিত বৈঠক',
-            ],
-          },
-        },
-      },
-      {
-        courseId: 'EDU-2026-MEET-01',
-        questionNo: 2,
-        question: '기계·설비에 이상 소음이나 끼임 위험이 발생했을 때 가장 먼저 해야 할 올바른 조치는?',
-        options: [
-          '설비가 가동 중인 상태에서 손으로 직접 만져 확인한다',
-          '비상정지 버튼을 눌러 설비를 완전히 정지·전원 차단(LOTO)한 후 관리자에게 보고한다',
-          '작업 일정이 바쁘므로 끝날 때까지 그대로 사용한다',
-          '아무에게도 알리지 않고 자리를 피한다',
-        ],
-        answerIndex: 2,
-        explanation:
-          '설비 이상 시 반드시 비상정지 및 전원 차단(LOTO) 후 보고해야 협착·감전 등 중대재해를 예방할 수 있습니다.',
-      },
-      {
-        courseId: 'EDU-2026-MEET-01',
-        questionNo: 3,
-        question: '개인보호구(안전모, 안전화, 보안경, 절연장갑 등) 착용 및 관리 원칙으로 올바른 것은?',
-        options: [
-          '불편할 때는 작업 중 잠시 벗어도 된다',
-          '작업 전 손상 여부를 점검하고 작업 종료 시까지 올바르게 상시 착용한다',
-          '숙련된 직원은 보호구를 착용하지 않아도 된다',
-          '관리자가 볼 때만 착용한다',
-        ],
-        answerIndex: 2,
-        explanation:
-          '개인보호구는 숙련도와 관계없이 모든 작업자가 작업 전 상태 점검 후 작업 종료 시까지 상시 착용해야 합니다.',
-      },
       {
         courseId: 'EDU-2026-ALWAYS-01',
         questionNo: 1,

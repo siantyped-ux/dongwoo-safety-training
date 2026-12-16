@@ -19,7 +19,14 @@ export function getLastMondayOfMonth(year: number, monthIndex: number): Date {
 }
 
 export function getNextMonthlyTrainingSchedule(now: Date = new Date()): MonthlyScheduleInfo {
-  const thisMonthLastMon = getLastMondayOfMonth(now.getFullYear(), now.getMonth());
+  // 정기 안전보건교육은 2027년 1월부터 매월 마지막 주 월요일에 실시
+  const effectiveNow =
+    now.getFullYear() < 2027 ? new Date(2027, 0, 1, 0, 0, 0, 0) : now;
+
+  const thisMonthLastMon = getLastMondayOfMonth(
+    effectiveNow.getFullYear(),
+    effectiveNow.getMonth()
+  );
   const endOfThisSession = new Date(
     thisMonthLastMon.getFullYear(),
     thisMonthLastMon.getMonth(),
@@ -31,9 +38,9 @@ export function getNextMonthlyTrainingSchedule(now: Date = new Date()): MonthlyS
   );
 
   const target =
-    now.getTime() <= endOfThisSession.getTime()
+    effectiveNow.getTime() <= endOfThisSession.getTime()
       ? thisMonthLastMon
-      : getLastMondayOfMonth(now.getFullYear(), now.getMonth() + 1);
+      : getLastMondayOfMonth(effectiveNow.getFullYear(), effectiveNow.getMonth() + 1);
 
   const y = target.getFullYear();
   const m = target.getMonth() + 1;
