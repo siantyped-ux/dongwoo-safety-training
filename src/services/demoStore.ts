@@ -11,7 +11,7 @@ import type {
 } from '../types';
 import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 
-const STORAGE_KEY = 'dongwoo_safety_demo_v3';
+const STORAGE_KEY = 'dongwoo_safety_demo_v4';
 const DEMO_ADMIN_PIN = 'admin2026';
 
 interface DemoEmployee extends Employee {
@@ -85,12 +85,12 @@ function createInitialDemoState(): DemoState {
       },
       {
         id: 'EDU-2026-ALWAYS-01',
-        title: '[상시 필수 ①] 직장 내 성희롱 예방교육 (13분 40초)',
+        title: '[상시 필수 ①] 직장 내 성희롱 예방교육 (1시간 · 고용노동부 공식)',
         description:
-          '직장 내 성희롱 판단 기준, 예방 수칙 및 피해 발생 시 (주)동우프론테크 고충상담·처리·징계 절차 안내(고충상담 담당: 관리부/경영지원팀)를 포함한 법정 필수 교육입니다.',
+          '고용노동부 공식 1시간(59분 49초) 단독 교육 영상입니다. 직장 내 성희롱 판단 기준, 예방 수칙 및 피해 발생 시 (주)동우프론테크 고충상담·처리·징계 절차 안내(고충상담 담당: 관리부/경영지원팀)를 포함합니다.',
         videoType: 'youtube',
-        videoUrl: 'https://www.youtube.com/watch?v=oSQnMJ1OkMU',
-        durationSeconds: 820,
+        videoUrl: 'https://www.youtube.com/watch?v=OoO9ZHuaHN4',
+        durationSeconds: 3589,
         minWatchRatio: 90,
         passScorePercent: 70,
         dueDate: '2026-12-31',
