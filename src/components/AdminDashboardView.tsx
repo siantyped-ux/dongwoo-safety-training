@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  Calendar,
   Check,
   CheckCircle2,
   Copy,
@@ -8,23 +9,22 @@ import {
   ExternalLink,
   FileSpreadsheet,
   KeyRound,
-  Link2,
   Lock,
   Loader2,
   PenTool,
   Plus,
   Printer,
   RefreshCw,
-  Save,
   ToggleLeft,
   ToggleRight,
   Users,
   Video,
 } from 'lucide-react';
 import { api } from '../services/api';
-import type { AdminDashboardData, CompletionStatus, Course, KoshaLinks } from '../types';
+import type { AdminDashboardData, CompletionStatus, Course } from '../types';
 import { exportTrainingExcel } from '../utils/excelExport';
 import { formatKoreanDuration } from '../utils/format';
+import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 import { AdminPinModal } from './AdminPinModal';
 import { CourseEditorModal } from './CourseEditorModal';
 import { TrainingReportModal } from './TrainingReportModal';
@@ -42,16 +42,9 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
 
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'status' | 'certificates' | 'courses'>('status');
-  const [updatingCertId, setUpdatingCertId] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<'status' | 'courses'>('status');
   const [copiedCourseId, setCopiedCourseId] = useState<string>('');
-  const [koshaLinks, setKoshaLinks] = useState<KoshaLinks>({
-    production: 'https://edu.kosha.or.kr/',
-    office: '',
-    supervisor: '',
-  });
-  const [savingLinks, setSavingLinks] = useState(false);
-  const [linksSavedNotice, setLinksSavedNotice] = useState('');
+  const nextSchedule = useMemo(() => getNextMonthlyTrainingSchedule(), []);
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>('ALL');
   const [selectedDept, setSelectedDept] = useState<string>('ALL');
@@ -67,9 +60,6 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
     try {
       const res = await api.adminDashboard(pin);
       setData(res);
-      if (res.koshaLinks) {
-        setKoshaLinks(res.koshaLinks);
-      }
     } finally {
       setLoading(false);
     }
@@ -84,19 +74,6 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
       window.setTimeout(() => setCopiedCourseId(''), 2500);
     } catch {
       window.prompt('아래 특정 교육 직통 링크를 복사해 직원에게 공유하세요:', directUrl);
-    }
-  };
-
-  const handleSaveKoshaLinks = async (e: FormEvent) => {
-    e.preventDefault();
-    setSavingLinks(true);
-    setLinksSavedNotice('');
-    try {
-      const saved = await api.adminSaveKoshaLinks(authedPin, koshaLinks);
-      setKoshaLinks(saved);
-      setLinksSavedNotice('지정된 공단 교육 링크가 저장되어 직원 화면에 즉시 반영되었습니다.');
-    } finally {
-      setSavingLinks(false);
     }
   };
 
@@ -277,7 +254,16 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
           <p className="mt-1 text-xs text-ink-500">
             {isLive
               ? '구글 스프레드시트와 실시간 연동 중입니다.'
-              : '로컬 체험 모드 데이터입니다. (구글 시트 연동 시 실제 직원 17명이 표시됩니다)'}
+              : '로컬 체험 모드 데이터입니다. (구글 시트 연동 시 실제 재직 대상 직원이 표시됩니다)'}
+          </p>
+          <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+            <Calendar className="h-3.5 w-3.5" />
+            <span>정기 교육: 매월 마지막 주 월요일 16:00~17:00</span>
+            <span className="text-brand-300">·</span>
+            <span>다음 일정 {nextSchedule.displayKo}</span>
+            <span className="rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-white">
+              {nextSchedule.dDayText}
+            </span>
           </p>
         </div>
 
@@ -332,8 +318,7 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
                 data.employees,
                 data.courses,
                 data.records,
-                selectedCourseId,
-                data.certificates || []
+                selectedCourseId
               );
             }}
             disabled={!data}
@@ -402,17 +387,6 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
             }`}
           >
             직원별 이수 현황표
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('certificates')}
-            className={`border-b-2 px-4 py-2.5 text-sm font-bold transition ${
-              activeTab === 'certificates'
-                ? 'border-brand-700 text-brand-700'
-                : 'border-transparent text-ink-500 hover:text-ink-800'
-            }`}
-          >
-            공단 수료증 관리 ({data?.certificates?.length ?? 0})
           </button>
           <button
             type="button"
@@ -552,221 +526,13 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
         </div>
       )}
 
-      {/* 탭 2: 안전보건공단 수료증 관리 */}
-      {activeTab === 'certificates' && (
-        <div className="mt-4 space-y-4">
-          {/* 직무별 특정 공단 무료교육 링크 지정 */}
-          <form
-            onSubmit={handleSaveKoshaLinks}
-            className="rounded-2xl border border-brand-200 bg-white p-4 shadow-xs sm:p-5 space-y-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink-900">
-                  <Link2 className="h-4 w-4 text-brand-600" />
-                  직무별 특정 공단 무료교육 링크 붙여넣기
-                </h3>
-                <p className="mt-0.5 text-xs text-ink-500">
-                  안전보건공단(<code>edu.kosha.or.kr</code>)에서 특정 과정을 골라 링크를 붙여넣으면
-                  직원 화면에 바로가기 버튼이 자동으로 표시됩니다.
-                </p>
-              </div>
-              <button
-                type="submit"
-                disabled={savingLinks}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-50"
-              >
-                {savingLinks ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Save className="h-3.5 w-3.5" />
-                )}
-                링크 저장
-              </button>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <label className="block text-xs font-semibold text-ink-700">
-                  생산직 지정 공단교육 링크
-                </label>
-                <input
-                  type="url"
-                  value={koshaLinks.production}
-                  onChange={(e) =>
-                    setKoshaLinks((prev) => ({ ...prev, production: e.target.value }))
-                  }
-                  placeholder="https://edu.kosha.or.kr/..."
-                  className="mt-1 w-full rounded-xl border border-surface-200 px-3 py-2 text-xs outline-none focus:border-brand-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-ink-700">
-                  사무직 지정 공단교육 링크 (선택)
-                </label>
-                <input
-                  type="url"
-                  value={koshaLinks.office}
-                  onChange={(e) =>
-                    setKoshaLinks((prev) => ({ ...prev, office: e.target.value }))
-                  }
-                  placeholder="https://edu.kosha.or.kr/..."
-                  className="mt-1 w-full rounded-xl border border-surface-200 px-3 py-2 text-xs outline-none focus:border-brand-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-ink-700">
-                  관리감독자 지정 교육 링크 (선택)
-                </label>
-                <input
-                  type="url"
-                  value={koshaLinks.supervisor}
-                  onChange={(e) =>
-                    setKoshaLinks((prev) => ({ ...prev, supervisor: e.target.value }))
-                  }
-                  placeholder="https://edu.kosha.or.kr/..."
-                  className="mt-1 w-full rounded-xl border border-surface-200 px-3 py-2 text-xs outline-none focus:border-brand-500"
-                />
-              </div>
-            </div>
-
-            {linksSavedNotice && (
-              <p className="text-xs font-semibold text-safe-700">{linksSavedNotice}</p>
-            )}
-          </form>
-
-          <div className="rounded-2xl border border-brand-100 bg-brand-50/70 p-4 text-xs text-brand-900">
-            <strong>법정 정기교육 공식 증빙 관리:</strong> 직원들이 안전보건공단 무료
-            인터넷교육센터(<code>edu.kosha.or.kr</code>)에서 이수하고 제출한 수료증 원본은
-            구글 드라이브 <code>(주)동우프론테크 안전교육 수료증</code> 폴더에 자동 보관됩니다.
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-surface-200 bg-white shadow-xs">
-            <table className="w-full min-w-[780px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-surface-200 bg-surface-50 text-ink-600">
-                  <th className="px-4 py-3 font-semibold">제출자</th>
-                  <th className="px-4 py-3 font-semibold">법정 교육 구분 / 과정명</th>
-                  <th className="px-4 py-3 font-semibold">인정시간</th>
-                  <th className="px-4 py-3 font-semibold">수료일자</th>
-                  <th className="px-4 py-3 font-semibold">증빙 파일</th>
-                  <th className="px-4 py-3 font-semibold">승인 상태</th>
-                  <th className="px-4 py-3 font-semibold">관리자 처리</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-100">
-                {!data?.certificates || data.certificates.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center text-ink-500">
-                      아직 직원들이 제출한 안전보건공단 수료증이 없습니다.
-                    </td>
-                  </tr>
-                ) : (
-                  data.certificates.map((cert) => (
-                    <tr key={cert.id} className="hover:bg-surface-50/70">
-                      <td className="px-4 py-3 font-semibold text-ink-900">
-                        {cert.name}{' '}
-                        <span className="font-normal text-ink-400">({cert.empId})</span>
-                        <div className="text-[11px] font-normal text-ink-500">
-                          {cert.department || '-'} · {cert.position || '-'}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-ink-900">{cert.courseName}</p>
-                        <p className="text-[11px] text-ink-500">{cert.trainingType}</p>
-                      </td>
-                      <td className="px-4 py-3 font-bold text-brand-700">{cert.hours}시간</td>
-                      <td className="px-4 py-3 text-ink-600">{cert.completedDate}</td>
-                      <td className="px-4 py-3">
-                        {cert.fileUrl ? (
-                          <a
-                            href={cert.fileUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 font-semibold text-brand-600 underline"
-                          >
-                            원본 보기
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        ) : (
-                          '-'
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                            cert.approvalStatus === '승인완료'
-                              ? 'bg-safe-50 text-safe-700'
-                              : cert.approvalStatus === '보완요청'
-                                ? 'bg-danger-50 text-danger-700'
-                                : 'bg-warn-50 text-warn-700'
-                          }`}
-                        >
-                          {cert.approvalStatus}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={updatingCertId === cert.id}
-                            onClick={async () => {
-                              setUpdatingCertId(cert.id);
-                              try {
-                                await api.adminUpdateCertificate(
-                                  authedPin,
-                                  cert.id,
-                                  '승인완료',
-                                  '관리자 확인 완료'
-                                );
-                                await loadDashboard(authedPin);
-                              } finally {
-                                setUpdatingCertId('');
-                              }
-                            }}
-                            className="rounded-lg bg-safe-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-safe-700 disabled:opacity-50"
-                          >
-                            승인
-                          </button>
-                          <button
-                            type="button"
-                            disabled={updatingCertId === cert.id}
-                            onClick={async () => {
-                              const memo =
-                                window.prompt('보완 요청 사유를 입력하세요:', cert.adminMemo || '') ??
-                                null;
-                              if (memo === null) return;
-                              setUpdatingCertId(cert.id);
-                              try {
-                                await api.adminUpdateCertificate(
-                                  authedPin,
-                                  cert.id,
-                                  '보완요청',
-                                  memo
-                                );
-                                await loadDashboard(authedPin);
-                              } finally {
-                                setUpdatingCertId('');
-                              }
-                            }}
-                            className="rounded-lg border border-danger-600/30 bg-danger-50 px-2.5 py-1 text-[11px] font-bold text-danger-700 hover:bg-danger-600 hover:text-white disabled:opacity-50"
-                          >
-                            보완요청
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* 탭 3: 교육 과정 관리 */}
+      {/* 탭 2: 교육 과정 관리 */}
       {activeTab === 'courses' && (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div
+          className={`mt-4 grid gap-4 ${
+            (data?.courses.length ?? 0) === 1 ? 'sm:grid-cols-1' : 'sm:grid-cols-2'
+          }`}
+        >
           {data?.courses.map((course) => (
             <div
               key={course.id}
@@ -808,11 +574,15 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
 
               <p className="mt-2 line-clamp-2 text-xs text-ink-500">{course.description}</p>
               <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-600">
-                <span>최소시청 {course.minWatchRatio}%</span>
+                <span>
+                  {course.videoType === 'meet'
+                    ? 'Google Meet 실시간 1시간 (16:00~17:00)'
+                    : `최소시청 ${course.minWatchRatio}%`}
+                </span>
                 <span>·</span>
                 <span>퀴즈 {course.quizzes?.length ?? 0}문항</span>
                 <span>·</span>
-                <span>기한 {course.dueDate || '미지정'}</span>
+                <span>실시일/기한 {course.dueDate || '미지정'}</span>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2">

@@ -2,6 +2,7 @@ import { useMemo, useState, type ChangeEvent } from 'react';
 import { ImagePlus, Printer, Trash2, X } from 'lucide-react';
 import type { Course, Employee, TrainingRecord } from '../types';
 import { formatKoreanDuration } from '../utils/format';
+import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 
 interface TrainingReportModalProps {
   employees: Employee[];
@@ -39,7 +40,7 @@ export function TrainingReportModal({
   const [courseId, setCourseId] = useState(defaultCourseId);
   const [eduMethod, setEduMethod] = useState(EDUCATION_METHODS[0]);
   const [eduDateTime, setEduDateTime] = useState(
-    () => `${new Date().toISOString().slice(0, 10)} 14:00 ~ 15:00`
+    () => getNextMonthlyTrainingSchedule().displayReport
   );
   const [eduPlace, setEduPlace] = useState('비대면 화상회의실 (Google Meet) / 사업장');
   const [instructorName, setInstructorName] = useState('');

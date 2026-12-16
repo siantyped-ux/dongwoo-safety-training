@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, Delete, KeyRound, Loader2, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CalendarClock, Delete, KeyRound, Loader2, ShieldCheck } from 'lucide-react';
 import { normalizeEmployeeCode } from '../utils/format';
+import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 
 interface LoginViewProps {
   isLive: boolean;
@@ -15,6 +16,7 @@ export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }:
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const nextSchedule = getNextMonthlyTrainingSchedule();
 
   const handleSubmit = async (e?: FormEvent) => {
     if (e) e.preventDefault();
@@ -64,6 +66,23 @@ export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }:
             <br />
             Please enter your 4-digit attendance code.
           </p>
+
+          <div className="mt-3 w-full rounded-2xl border border-brand-100 bg-brand-50/70 px-3.5 py-2.5 text-left text-xs text-brand-900">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-bold text-brand-700">
+                <CalendarClock className="h-3.5 w-3.5" />
+                정기 안전보건교육 일정
+              </span>
+              <span className="rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-white">
+                {nextSchedule.dDayText}
+              </span>
+            </div>
+            <p className="mt-1 font-semibold text-ink-800">
+              매월 마지막 주 월요일 오후 4:00 ~ 5:00 (Google Meet)
+            </p>
+            <p className="mt-0.5 text-[11px] text-ink-600">다음 교육: {nextSchedule.displayKo}</p>
+          </div>
+
           {targetCourseId && (
             <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
               지정 교육({targetCourseId}) 바로 입장 링크

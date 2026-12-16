@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ExternalLink, Loader2, Plus, Trash2, Video, X } from 'lucide-react';
 import type { Course, VideoType } from '../types';
+import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 
 interface EditableQuiz {
   question: string;
@@ -33,17 +34,18 @@ function emptyQuiz(): EditableQuiz {
 }
 
 export function CourseEditorModal({ course, onClose, onSave }: CourseEditorModalProps) {
+  const defaultSchedule = getNextMonthlyTrainingSchedule();
   const [title, setTitle] = useState(course?.title || '');
-  const [category, setCategory] = useState(course?.category || '정기안전교육');
+  const [category, setCategory] = useState(course?.category || '비대면실시간교육');
   const [description, setDescription] = useState(course?.description || '');
-  const [videoType, setVideoType] = useState<VideoType>(course?.videoType || 'youtube');
+  const [videoType, setVideoType] = useState<VideoType>(course?.videoType || 'meet');
   const [videoUrl, setVideoUrl] = useState(course?.videoUrl || '');
-  const [durationSeconds, setDurationSeconds] = useState(String(course?.durationSeconds || 300));
-  const [minWatchRatio, setMinWatchRatio] = useState(String(course?.minWatchRatio || 90));
+  const [durationSeconds, setDurationSeconds] = useState(String(course?.durationSeconds || 3600));
+  const [minWatchRatio, setMinWatchRatio] = useState(String(course?.minWatchRatio || 100));
   const [passScorePercent, setPassScorePercent] = useState(
     String(course?.passScorePercent || 70)
   );
-  const [dueDate, setDueDate] = useState(course?.dueDate || '2026-12-31');
+  const [dueDate, setDueDate] = useState(course?.dueDate || defaultSchedule.dateIso);
   const [quizzes, setQuizzes] = useState<EditableQuiz[]>(() => {
     if (course?.quizzes && course.quizzes.length > 0) {
       return course.quizzes.map((q) => ({
@@ -136,7 +138,7 @@ export function CourseEditorModal({ course, onClose, onSave }: CourseEditorModal
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="예: [2026 4분기] 제조현장 협착 예방 안전교육"
+                placeholder="예: [매월 정기] 마지막 주 월요일 16:00~17:00 안전보건교육 (Google Meet)"
                 className="mt-1 w-full rounded-xl border border-surface-200 px-3.5 py-2 text-sm outline-none focus:border-brand-500"
               />
             </div>

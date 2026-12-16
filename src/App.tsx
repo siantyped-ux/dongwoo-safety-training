@@ -113,7 +113,6 @@ export default function App() {
         ) : (
           <CourseListView
             employee={employee}
-            code={empCode}
             courses={courses}
             refreshing={refreshing}
             onRefresh={() => void handleRefreshCourses()}

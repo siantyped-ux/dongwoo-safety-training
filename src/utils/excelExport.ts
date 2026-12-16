@@ -1,12 +1,11 @@
-import type { Course, Employee, KoshaCertificate, TrainingRecord } from '../types';
+import type { Course, Employee, TrainingRecord } from '../types';
 import { formatKoreanDuration } from './format';
 
 export async function exportTrainingExcel(
   employees: Employee[],
   courses: Course[],
   records: TrainingRecord[],
-  selectedCourseId: string = 'ALL',
-  certificates: KoshaCertificate[] = []
+  selectedCourseId: string = 'ALL'
 ) {
   const XLSX = await import('xlsx');
   const activeCourses = courses.filter((c) => c.active !== false);
@@ -81,6 +80,7 @@ export async function exportTrainingExcel(
   summarySheet['!cols'] = [
     { wch: 10 },
     { wch: 12 },
+    { wch: 10 },
     { wch: 12 },
     { wch: 10 },
     ...targetCourses.map(() => ({ wch: 24 })),
@@ -114,49 +114,6 @@ export async function exportTrainingExcel(
     { wch: 20 },
   ];
   XLSX.utils.book_append_sheet(wb, detailSheet, '상세 시청기록');
-
-  // 시트 3: 안전보건공단 무료교육 수료증 제출 내역
-  const certRows = certificates.map((c) => ({
-    제출ID: c.id,
-    제출일시: c.submittedAt,
-    사번: c.empId,
-    이름: c.name,
-    부서: c.department || '-',
-    직급: c.position || '-',
-    국적: c.nationality || '내국인',
-    교육구분: c.trainingType,
-    교육과정명: c.courseName,
-    인정시간: `${c.hours}시간`,
-    수료일자: c.completedDate,
-    파일명: c.fileName,
-    승인상태: c.approvalStatus,
-    관리자메모: c.adminMemo || '-',
-    증빙링크: c.fileUrl.startsWith('http') ? c.fileUrl : '(이미지 첨부)',
-  }));
-
-  const certSheet = XLSX.utils.json_to_sheet(
-    certRows.length > 0
-      ? certRows
-      : [{ 안내: '아직 제출된 안전보건공단 수료증이 없습니다.' }]
-  );
-  certSheet['!cols'] = [
-    { wch: 20 },
-    { wch: 20 },
-    { wch: 10 },
-    { wch: 12 },
-    { wch: 12 },
-    { wch: 10 },
-    { wch: 10 },
-    { wch: 26 },
-    { wch: 30 },
-    { wch: 12 },
-    { wch: 14 },
-    { wch: 24 },
-    { wch: 12 },
-    { wch: 20 },
-    { wch: 40 },
-  ];
-  XLSX.utils.book_append_sheet(wb, certSheet, '공단 수료증 제출내역');
 
   const today = new Date().toISOString().slice(0, 10);
   const fileSuffix = selectedCourseId === 'ALL' ? '전체' : selectedCourseId;

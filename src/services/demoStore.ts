@@ -9,8 +9,9 @@ import type {
   QuizSubmitResult,
   TrainingRecord,
 } from '../types';
+import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 
-const STORAGE_KEY = 'dongwoo_safety_demo_v1';
+const STORAGE_KEY = 'dongwoo_safety_demo_v2';
 const DEMO_ADMIN_PIN = 'admin2026';
 
 interface DemoEmployee extends Employee {
@@ -35,6 +36,7 @@ function nowString(): string {
 }
 
 function createInitialDemoState(): DemoState {
+  const nextSchedule = getNextMonthlyTrainingSchedule();
   return {
     employees: [
       {
@@ -43,6 +45,7 @@ function createInitialDemoState(): DemoState {
         position: '팀장',
         department: '생산1부',
         status: '재직',
+        nationality: '내국인',
         code: '1234',
       },
       {
@@ -51,6 +54,7 @@ function createInitialDemoState(): DemoState {
         position: '사원',
         department: '생산2부',
         status: '재직',
+        nationality: '내국인',
         code: '5678',
       },
       {
@@ -59,127 +63,69 @@ function createInitialDemoState(): DemoState {
         position: '사원',
         department: '생산2부',
         status: '재직',
+        nationality: '방글라데시',
         code: '0000',
       },
     ],
     courses: [
       {
-        id: 'EDU-2026-02',
-        title: '[필수] 화재 예방 및 소화기 사용법 (30초 빠른 체험 영상)',
+        id: 'EDU-2026-MEET-01',
+        title: '[매월 정기] 마지막 주 월요일 오후 4:00~5:00 안전보건교육 (Google Meet)',
         description:
-          '사업장 내 화재 발생 시 초기 대응 및 소화기 사용 절차 교육입니다. (MP4 플레이어 테스트용 30초 샘플)',
-        videoType: 'mp4',
-        videoUrl: 'https://samplelib.com/preview/mp4/sample-30s.mp4',
-        durationSeconds: 30,
-        minWatchRatio: 90,
-        passScorePercent: 60,
-        dueDate: '2026-12-31',
-        category: '소방안전교육',
+          '매월 마지막 주 월요일 오후 4:00 ~ 5:00 진행되는 사내 정기 산업안전보건교육입니다. Google Meet 화상회의실에 카메라를 켜고 입장한 뒤, 교육 종료 후 확인 퀴즈와 본인 전자서명을 완료하세요.',
+        videoType: 'meet',
+        videoUrl: 'https://meet.google.com/new',
+        durationSeconds: 3600,
+        minWatchRatio: 100,
+        passScorePercent: 70,
+        dueDate: nextSchedule.dateIso,
+        category: '비대면실시간교육',
         active: true,
-        createdAt: '2026-12-15',
-      },
-      {
-        id: 'EDU-2026-01',
-        title: '[정기] 작업장 산업안전보건 기본교육 (YouTube 연동 예시)',
-        description:
-          '제조·생산 현장 기본 안전수칙 및 보호구 착용 안내입니다. (YouTube 플레이어 연동 샘플)',
-        videoType: 'youtube',
-        videoUrl: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
-        durationSeconds: 1363,
-        minWatchRatio: 95,
-        passScorePercent: 60,
-        dueDate: '2026-12-31',
-        category: '정기안전교육',
-        active: true,
-        createdAt: '2026-12-15',
+        createdAt: '2026-12-16',
       },
     ],
     quizzes: [
       {
-        courseId: 'EDU-2026-02',
+        courseId: 'EDU-2026-MEET-01',
         questionNo: 1,
-        question: '분말 소화기를 사용할 때 올바른 순서(PASS)는?',
+        question: 'Google Meet 비대면 실시간 안전교육 참석 시 올바른 수강 태도는?',
         options: [
-          '안전핀 뽑기 → 노즐을 불 쪽으로 향하기 → 손잡이 움켜쥐기 → 빗자루 쓸듯 분사',
-          '손잡이 누르기 → 안전핀 뽑기 → 멀리서 분사',
-          '소화기를 불 속에 던지기 → 대피하기',
-          '안전핀을 뽑지 않은 채로 노즐만 돌리기',
-        ],
-        answerIndex: 1,
-        explanation:
-          '안전핀 제거 → 화점 조준 → 손잡이 압착 → 좌우로 쓸어내며 분사 순서로 사용합니다.',
-      },
-      {
-        courseId: 'EDU-2026-02',
-        questionNo: 2,
-        question:
-          '소화기 분사 시 바람이 부는 야외나 환기가 강한 구역에서는 어느 방향에서 분사해야 하나요?',
-        options: [
-          '바람을 마주 보고 분사한다',
-          '바람을 등지고 분사한다',
-          '바람 방향은 상관없다',
-          '불꽃 위쪽 허공에 분사한다',
+          '카메라를 끄고 작업 또는 운전하면서 듣는다',
+          '안전한 장소에서 카메라(얼굴)를 켜고 강사 안내와 영상 시청에 집중한다',
+          '다른 직원에게 대신 접속해 달라고 부탁한다',
+          '입장만 하고 바로 나간다',
         ],
         answerIndex: 2,
         explanation:
-          '바람을 등지고 분사해야 소화 약제가 얼굴로 날리지 않고 화점에 정확히 닿습니다.',
+          '비대면 실시간 교육은 작업·운전 중 수강이 금지되며, 카메라를 켜고 출석 확인 및 양방향 질의응답에 참여해야 법정 교육으로 인정됩니다.',
       },
       {
-        courseId: 'EDU-2026-02',
-        questionNo: 3,
-        question: '초기 진화가 어려운 큰 화재가 발생했을 때 최우선 행동은?',
-        options: [
-          '혼자서 끝까지 불을 끈다',
-          '귀중품을 챙긴 뒤 천천히 이동한다',
-          '주변에 화재를 알리고 낮은 자세로 즉시 대피 후 119에 신고한다',
-          '엘리베이터를 타고 빠르게 내려간다',
-        ],
-        answerIndex: 3,
-        explanation:
-          '초기 진화 불가 시 인명 대피가 최우선이며, 연기 흡입 방지를 위해 낮은 자세로 계단을 이용해야 합니다.',
-      },
-      {
-        courseId: 'EDU-2026-01',
-        questionNo: 1,
-        question:
-          '작업 중 설비에 이상 소음이나 오작동이 발생했을 때 가장 먼저 해야 할 행동은?',
+        courseId: 'EDU-2026-MEET-01',
+        questionNo: 2,
+        question: '작업 중 설비 이상이나 위험 요인을 발견했을 때 가장 먼저 해야 할 행동은?',
         options: [
           '가동 중인 상태에서 직접 손으로 점검한다',
-          '비상정지 버튼을 눌러 설비를 완전히 정지한 후 관리자에게 보고한다',
+          '비상정지 버튼을 눌러 설비를 정지한 뒤 즉시 관리자에게 보고한다',
           '작업이 끝날 때까지 그대로 사용한다',
-          '다른 작업자에게 말하지 않고 자리를 비운다',
+          '말하지 않고 자리를 비운다',
         ],
         answerIndex: 2,
         explanation:
-          '설비 이상 시 반드시 비상정지 및 전원 차단(LOTO) 후 보고해야 협착·감전 사고를 예방할 수 있습니다.',
+          '설비 이상 시 반드시 비상정지 및 전원 차단(LOTO) 후 관리자에게 즉시 보고해야 협착·감전 사고를 예방할 수 있습니다.',
       },
       {
-        courseId: 'EDU-2026-01',
-        questionNo: 2,
-        question: '개인보호구(안전모, 안전화, 보안경 등) 착용 원칙으로 올바른 것은?',
-        options: [
-          '불편할 때는 잠시 벗고 작업해도 된다',
-          '관리자가 현장에 있을 때만 착용한다',
-          '작업 시작 전 상태를 점검하고 작업 종료 시까지 올바르게 착용한다',
-          '숙련된 직원은 착용하지 않아도 된다',
-        ],
-        answerIndex: 3,
-        explanation:
-          '개인보호구는 숙련도와 관계없이 모든 작업자가 작업 전 점검 후 상시 착용해야 합니다.',
-      },
-      {
-        courseId: 'EDU-2026-01',
+        courseId: 'EDU-2026-MEET-01',
         questionNo: 3,
-        question: '아차사고(사고로 이어질 뻔한 위험 상황)를 발견했을 때 올바른 대처는?',
+        question: '실시간 안전교육 종료 후 이수 완료를 위해 반드시 완료해야 하는 절차는?',
         options: [
-          '다친 사람이 없으므로 그냥 넘어간다',
-          '즉시 위험 요인을 공유하고 관리자나 안전담당자에게 보고한다',
-          '퇴근 후 개인적으로 잊어버린다',
-          '본인 담당 구역이 아니면 신경 쓰지 않는다',
+          '교육만 듣고 그냥 창을 닫는다',
+          '웹앱으로 돌아와 참석 확인 후 퀴즈(70점 이상)와 본인 전자서명을 완료한다',
+          '서명은 다음 달에 몰아서 한다',
+          '퀴즈는 생략해도 된다',
         ],
         answerIndex: 2,
         explanation:
-          '아차사고를 즉시 보고하고 개선해야 중대재해를 사전에 예방할 수 있습니다.',
+          '출석(Google Meet), 확인 퀴즈(70점 이상), 본인 자필 전자서명까지 완료해야 법정 안전보건교육 이수 증빙이 완성됩니다.',
       },
     ],
     records: [],
