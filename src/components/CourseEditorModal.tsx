@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Loader2, Plus, Trash2, X } from 'lucide-react';
+import { ExternalLink, Loader2, Plus, Trash2, Video, X } from 'lucide-react';
 import type { Course, VideoType } from '../types';
 
 interface EditableQuiz {
@@ -163,12 +163,19 @@ export function CourseEditorModal({ course, onClose, onSave }: CourseEditorModal
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-ink-700">영상 유형 *</label>
+              <label className="block text-xs font-semibold text-ink-700">교육 유형 *</label>
               <select
                 value={videoType}
-                onChange={(e) => setVideoType(e.target.value as VideoType)}
+                onChange={(e) => {
+                  const next = e.target.value as VideoType;
+                  setVideoType(next);
+                  if (next === 'meet' && (!durationSeconds || durationSeconds === '300')) {
+                    setDurationSeconds('3600');
+                  }
+                }}
                 className="mt-1 w-full rounded-xl border border-surface-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-brand-500"
               >
+                <option value="meet">Google Meet 비대면 실시간 화상교육 (법정 인정 추천)</option>
                 <option value="youtube">YouTube (공개 / 일부공개 링크)</option>
                 <option value="mp4">직접 MP4 파일 URL</option>
               </select>
@@ -176,7 +183,9 @@ export function CourseEditorModal({ course, onClose, onSave }: CourseEditorModal
 
             <div>
               <label className="block text-xs font-semibold text-ink-700">
-                영상 길이(초, 0 입력 시 자동감지)
+                {videoType === 'meet'
+                  ? '교육 인정 시간(초, 1시간=3600)'
+                  : '영상 길이(초, 0 입력 시 자동감지)'}
               </label>
               <input
                 type="number"
@@ -188,15 +197,33 @@ export function CourseEditorModal({ course, onClose, onSave }: CourseEditorModal
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-ink-700">영상 URL *</label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-ink-700">
+                  {videoType === 'meet' ? 'Google Meet 회의실 링크 *' : '영상 URL *'}
+                </label>
+                {videoType === 'meet' && (
+                  <a
+                    href="https://meet.google.com/new"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-safe-50 px-2.5 py-1 text-xs font-bold text-safe-700 hover:bg-safe-100"
+                  >
+                    <Video className="h-3.5 w-3.5" />
+                    새 Google Meet 방 바로 만들기
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
               <input
                 type="url"
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
                 placeholder={
-                  videoType === 'youtube'
-                    ? 'https://www.youtube.com/watch?v=...'
-                    : 'https://.../safety-video.mp4'
+                  videoType === 'meet'
+                    ? 'https://meet.google.com/xxx-yyyy-zzz (위 버튼으로 생성 후 복사·붙여넣기)'
+                    : videoType === 'youtube'
+                      ? 'https://www.youtube.com/watch?v=...'
+                      : 'https://.../safety-video.mp4'
                 }
                 className="mt-1 w-full rounded-xl border border-surface-200 px-3.5 py-2 text-sm outline-none focus:border-brand-500"
               />

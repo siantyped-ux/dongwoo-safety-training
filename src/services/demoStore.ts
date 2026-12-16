@@ -290,6 +290,7 @@ export const demoStore = {
     watchedSeconds: number;
     maxReachedSeconds: number;
     durationSeconds: number;
+    meetCompleted?: boolean;
   }): TrainingRecord {
     const state = loadState();
     const normalized = params.code.trim().padStart(4, '0');
@@ -306,21 +307,21 @@ export const demoStore = {
     );
     const existing = idx >= 0 ? state.records[idx] : null;
 
+    const isMeetCompleted = course.videoType === 'meet' && Boolean(params.meetCompleted);
     const effectiveDuration = Math.max(
       course.durationSeconds || 0,
       params.durationSeconds || 0,
       existing?.durationSeconds || 0
     );
-    const watchedSeconds = Math.max(
-      existing?.watchedSeconds || 0,
-      Math.round(params.watchedSeconds)
-    );
-    const maxReachedSeconds = Math.max(
-      existing?.maxReachedSeconds || 0,
-      Math.round(params.maxReachedSeconds)
-    );
-    const progressPercent =
-      effectiveDuration > 0
+    const watchedSeconds = isMeetCompleted
+      ? effectiveDuration || 3600
+      : Math.max(existing?.watchedSeconds || 0, Math.round(params.watchedSeconds));
+    const maxReachedSeconds = isMeetCompleted
+      ? effectiveDuration || 3600
+      : Math.max(existing?.maxReachedSeconds || 0, Math.round(params.maxReachedSeconds));
+    const progressPercent = isMeetCompleted
+      ? 100
+      : effectiveDuration > 0
         ? Math.min(
             100,
             Math.round((Math.min(watchedSeconds, effectiveDuration) / effectiveDuration) * 100)
@@ -328,6 +329,7 @@ export const demoStore = {
         : 0;
     const videoCompleted =
       Boolean(existing?.videoCompleted) ||
+      isMeetCompleted ||
       (effectiveDuration > 0 && progressPercent >= course.minWatchRatio);
 
     const quizPassed = Boolean(existing?.quizPassed);

@@ -58,6 +58,14 @@ export interface LocalizedUiText {
   quizRemainingAttempts: (remaining: number, max: number) => string;
   quizRewatchNotice: string;
   quizRewatchBtn: string;
+  meetStepLabel: string;
+  meetTitle: string;
+  meetRules: string[];
+  meetSafetyCheck: string;
+  meetJoinBtn: string;
+  meetJoinedHint: string;
+  meetCompleteBtn: string;
+  meetCompletedBadge: string;
 }
 
 export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
@@ -109,6 +117,19 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     quizRewatchNotice:
       '평가 3회 연속 미달로 「안전보건교육규정」에 따라 영상을 처음부터 90% 이상 재수강한 뒤 다시 응시해야 합니다.',
     quizRewatchBtn: '영상 처음부터 다시 시청하기',
+    meetStepLabel: '실시간 화상교육',
+    meetTitle: 'Google Meet 비대면 실시간 화상교육',
+    meetRules: [
+      '작업 중·운전 중·이동 중에는 절대 접속할 수 없습니다. 안전한 장소에서 참여하세요.',
+      '교육 시작부터 종료까지 반드시 카메라를 켜서 얼굴이 보이도록 유지해 주세요.',
+      '강사가 화면 공유로 송출하는 시청각 자료와 현장 설명·질의응답을 끝까지 시청하세요.',
+      '실시간 교육이 종료되면 이 화면으로 돌아와 [참석 완료] 버튼을 누른 뒤 퀴즈와 전자서명을 완료하세요.',
+    ],
+    meetSafetyCheck: '안전한 장소에서 카메라를 켜고 실시간 화상교육에 성실히 참여할 것을 확인합니다.',
+    meetJoinBtn: 'Google Meet 화상교육 입장하기',
+    meetJoinedHint: 'Google Meet 화상교육이 끝난 뒤 아래 버튼을 누르면 확인 퀴즈와 전자서명이 열립니다.',
+    meetCompleteBtn: '화상교육 참석 완료 → 퀴즈 · 서명 진행하기',
+    meetCompletedBadge: '실시간 화상교육 참석 확인 완료 (아래 퀴즈 및 서명 진행 가능)',
   },
   zh: {
     step1: '观看视频',
@@ -158,6 +179,19 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     quizRewatchNotice:
       '连续3次未通过测验，根据安全教育规定，需重新观看视频90%以上后方可再次参加测验。',
     quizRewatchBtn: '重新观看教育视频',
+    meetStepLabel: '实时视频教育',
+    meetTitle: 'Google Meet 线上实时安全教育',
+    meetRules: [
+      '严禁在作业、驾驶或移动途中参加，请在安全场所接入。',
+      '培训全程请务必开启摄像头，确保本人面部清晰可见。',
+      '请全程观看讲师屏幕共享的教学视频、现场说明并参与实时问答。',
+      '实时培训结束后，请返回本页面点击“已完成出席”，随后完成中文测验与电子签名。',
+    ],
+    meetSafetyCheck: '本人确认在安全场所开启摄像头并认真参加本次线上实时安全教育。',
+    meetJoinBtn: '进入 Google Meet 实时培训',
+    meetJoinedHint: 'Google Meet 培训结束后，点击下方按钮即可解锁测验和电子签名。',
+    meetCompleteBtn: '已完成实时培训 → 进入测验与签名',
+    meetCompletedBadge: '已确认参加实时视频教育（请在下方完成测验与签名）',
   },
   bn: {
     step1: 'ভিডিও দেখা',
@@ -207,5 +241,18 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     quizRewatchNotice:
       'টানা ৩ বার অকৃতকার্য হওয়ায় বিধি অনুযায়ী ভিডিওটি পুনরায় ৯০% এর বেশি দেখে আবার কুইজ দিতে হবে।',
     quizRewatchBtn: 'ভিডিও আবার শুরু থেকে দেখুন',
+    meetStepLabel: 'লাইভ ক্লাস (Meet)',
+    meetTitle: 'Google Meet লাইভ নিরাপত্তা প্রশিক্ষণ',
+    meetRules: [
+      'কাজ করার সময়, গাড়ি চালানো বা চলাচলের সময় যোগ দেবেন না। নিরাপদ স্থানে বসে যোগ দিন।',
+      'প্রশিক্ষণ চলাকালীন পুরো সময় অবশ্যই ক্যামেরা চালু (ON) রাখুন যাতে আপনার মুখ দেখা যায়।',
+      'প্রশিক্ষকের স্ক্রিন শেয়ার করা ভিডিও ও নির্দেশনা মনোযোগ দিয়ে দেখুন এবং প্রশ্নোত্তরে অংশ নিন।',
+      'লাইভ প্রশিক্ষণ শেষ হলে এই পেজে ফিরে এসে [উপস্থিতি সম্পন্ন] বাটনে ক্লিক করে কুইজ ও স্বাক্ষর সম্পন্ন করুন।',
+    ],
+    meetSafetyCheck: 'আমি নিরাপদ স্থানে বসে ক্যামেরা চালু রেখে লাইভ নিরাপত্তা প্রশিক্ষণে অংশগ্রহণ করব।',
+    meetJoinBtn: 'Google Meet লাইভ ক্লাসে যোগ দিন',
+    meetJoinedHint: 'Google Meet ক্লাস শেষ হলে নিচের বাটনে ক্লিক করে কুইজ ও স্বাক্ষর আনলক করুন।',
+    meetCompleteBtn: 'লাইভ ক্লাস সম্পন্ন → কুইজ ও স্বাক্ষর করুন',
+    meetCompletedBadge: 'লাইভ ক্লাস উপস্থিতি নিশ্চিত হয়েছে (নিচে কুইজ ও স্বাক্ষর করুন)',
   },
 };

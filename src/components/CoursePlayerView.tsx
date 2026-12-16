@@ -3,6 +3,7 @@ import { ArrowLeft, Calendar, CheckCircle2, Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Course, Employee, QuizQuestion, TrainingRecord } from '../types';
 import { nationalityToLang, UI_TEXT, type QuizLang } from '../utils/i18n';
+import { MeetSessionPanel } from './MeetSessionPanel';
 import { QuizPanel } from './QuizPanel';
 import { SignaturePanel } from './SignaturePanel';
 import { StatusBadge } from './ui/StatusBadge';
@@ -91,6 +92,44 @@ export function CoursePlayerView({
     [code, course.id, onRecordUpdated]
   );
 
+  const handleJoinMeet = useCallback(async () => {
+    setSaving(true);
+    try {
+      const updated = await api.saveProgress({
+        code,
+        courseId: course.id,
+        watchedSeconds: 0,
+        maxReachedSeconds: 0,
+        durationSeconds: course.durationSeconds || 3600,
+        meetCompleted: false,
+      });
+      setRecord(updated);
+      onRecordUpdated(updated);
+    } catch {
+      // ignore transient error
+    } finally {
+      setSaving(false);
+    }
+  }, [code, course.id, course.durationSeconds, onRecordUpdated]);
+
+  const handleCompleteMeet = useCallback(async () => {
+    setSaving(true);
+    try {
+      const updated = await api.saveProgress({
+        code,
+        courseId: course.id,
+        watchedSeconds: course.durationSeconds || 3600,
+        maxReachedSeconds: course.durationSeconds || 3600,
+        durationSeconds: course.durationSeconds || 3600,
+        meetCompleted: true,
+      });
+      setRecord(updated);
+      onRecordUpdated(updated);
+    } finally {
+      setSaving(false);
+    }
+  }, [code, course.id, course.durationSeconds, onRecordUpdated]);
+
   const handleSubmitQuiz = async (answers: number[]) => {
     const res = await api.submitQuiz({
       code,
@@ -162,7 +201,12 @@ export function CoursePlayerView({
       {/* 3단계 이수 증빙 진행 바 */}
       <div className="mt-4 grid grid-cols-3 gap-2">
         {[
-          { num: 1, title: t.step1, sub: 'Video', done: step1Done },
+          {
+            num: 1,
+            title: course.videoType === 'meet' ? t.meetStepLabel : t.step1,
+            sub: course.videoType === 'meet' ? 'Google Meet' : 'Video',
+            done: step1Done,
+          },
           { num: 2, title: t.step2, sub: 'Quiz', done: step2Done },
           { num: 3, title: t.step3, sub: 'Sign', done: step3Done },
         ].map((step) => (
@@ -200,15 +244,26 @@ export function CoursePlayerView({
         </div>
       ) : (
         <div className="mt-5 space-y-6">
-          <VideoPlayer
-            key={`${course.id}-${rewatchNonce}`}
-            course={course}
-            record={record}
-            lang={lang}
-            saving={saving}
-            lastSavedAt={lastSavedAt}
-            onSaveProgress={handleSaveProgress}
-          />
+          {course.videoType === 'meet' ? (
+            <MeetSessionPanel
+              course={course}
+              record={record}
+              lang={lang}
+              saving={saving}
+              onJoinMeet={handleJoinMeet}
+              onCompleteMeet={handleCompleteMeet}
+            />
+          ) : (
+            <VideoPlayer
+              key={`${course.id}-${rewatchNonce}`}
+              course={course}
+              record={record}
+              lang={lang}
+              saving={saving}
+              lastSavedAt={lastSavedAt}
+              onSaveProgress={handleSaveProgress}
+            />
+          )}
 
           <QuizPanel
             course={course}

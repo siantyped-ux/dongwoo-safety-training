@@ -112,6 +112,7 @@ export const api = {
     watchedSeconds: number;
     maxReachedSeconds: number;
     durationSeconds: number;
+    meetCompleted?: boolean;
   }): Promise<TrainingRecord> {
     if (!isLiveMode()) {
       return demoStore.saveProgress(params);

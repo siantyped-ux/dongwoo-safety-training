@@ -1,4 +1,4 @@
-export type VideoType = 'youtube' | 'mp4';
+export type VideoType = 'youtube' | 'mp4' | 'meet';
 
 export type CompletionStatus = '미수강' | '진행중' | '퀴즈대기' | '서명대기' | '이수완료';
 

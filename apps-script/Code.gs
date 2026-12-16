@@ -591,8 +591,15 @@ function handleSaveProgress_(body) {
       existing ? existing.durationSeconds : 0
     );
 
-    const incomingWatched = Math.max(0, Math.round(toNumber_(body.watchedSeconds, 0)));
-    const incomingMaxReached = Math.max(0, Math.round(toNumber_(body.maxReachedSeconds, 0)));
+    const isMeetCourse = course.videoType === 'meet';
+    const meetCompleted = isMeetCourse && Boolean(body.meetCompleted);
+
+    const incomingWatched = meetCompleted
+      ? effectiveDuration || 3600
+      : Math.max(0, Math.round(toNumber_(body.watchedSeconds, 0)));
+    const incomingMaxReached = meetCompleted
+      ? effectiveDuration || 3600
+      : Math.max(0, Math.round(toNumber_(body.maxReachedSeconds, 0)));
 
     const watchedSeconds = existing
       ? Math.max(existing.watchedSeconds, incomingWatched)
@@ -601,13 +608,15 @@ function handleSaveProgress_(body) {
       ? Math.max(existing.maxReachedSeconds, incomingMaxReached)
       : incomingMaxReached;
 
-    const progressPercent =
-      effectiveDuration > 0
+    const progressPercent = meetCompleted
+      ? 100
+      : effectiveDuration > 0
         ? Math.min(100, Math.round((Math.min(watchedSeconds, effectiveDuration) / effectiveDuration) * 100))
         : 0;
 
     const videoCompleted =
       (existing && existing.videoCompleted) ||
+      meetCompleted ||
       (effectiveDuration > 0 && progressPercent >= course.minWatchRatio);
 
     const quizPassed = existing ? existing.quizPassed : false;

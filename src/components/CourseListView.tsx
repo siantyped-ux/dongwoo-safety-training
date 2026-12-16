@@ -107,10 +107,20 @@ export function CourseListView({
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-surface-100 px-2.5 py-1 text-xs font-semibold text-ink-600">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                        course.videoType === 'meet'
+                          ? 'bg-safe-50 text-safe-700'
+                          : 'bg-surface-100 text-ink-600'
+                      }`}
+                    >
                       <Video className="h-3.5 w-3.5 text-brand-600" />
                       {course.category || '안전교육'} ·{' '}
-                      {course.videoType === 'youtube' ? 'YouTube' : 'MP4'}
+                      {course.videoType === 'meet'
+                        ? 'Google Meet 실시간'
+                        : course.videoType === 'youtube'
+                          ? 'YouTube'
+                          : 'MP4'}
                     </span>
                     <StatusBadge status={status} showEnglish />
                   </div>
@@ -144,8 +154,16 @@ export function CourseListView({
 
                 <div className="mt-5 border-t border-surface-100 pt-4">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-ink-500">영상 시청 진도율</span>
-                    <span className="font-bold text-ink-900">{progress}%</span>
+                    <span className="font-medium text-ink-500">
+                      {course.videoType === 'meet' ? '실시간 화상교육 참석' : '영상 시청 진도율'}
+                    </span>
+                    <span className="font-bold text-ink-900">
+                      {course.videoType === 'meet'
+                        ? course.record?.videoCompleted
+                          ? '참석완료'
+                          : '미참석'
+                        : `${progress}%`}
+                    </span>
                   </div>
                   <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-100">
                     <div
@@ -184,9 +202,11 @@ export function CourseListView({
                           ? '전자서명하고 최종 완료하기 / Sign Now'
                           : status === '퀴즈대기'
                             ? '퀴즈 풀기 / Take Quiz'
-                            : progress > 0
-                              ? '이어서 시청하기 / Resume'
-                              : '교육 시작하기 / Start'}
+                            : course.videoType === 'meet'
+                              ? 'Google Meet 입장 · 퀴즈 · 서명'
+                              : progress > 0
+                                ? '이어서 시청하기 / Resume'
+                                : '교육 시작하기 / Start'}
                     </span>
                   </button>
                 </div>
