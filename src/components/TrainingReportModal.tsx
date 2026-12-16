@@ -44,7 +44,7 @@ export function TrainingReportModal({
     () => getNextMonthlyTrainingSchedule().displayReport
   );
   const [eduPlace, setEduPlace] = useState('비대면 화상회의실 (Google Meet) / 사업장');
-  const [instructorName, setInstructorName] = useState('');
+  const [instructorName, setInstructorName] = useState('이성규 부장');
   const [instructorQual, setInstructorQual] = useState(INSTRUCTOR_QUALIFICATIONS[1]);
   const [photos, setPhotos] = useState<string[]>([]);
 
@@ -163,7 +163,7 @@ export function TrainingReportModal({
                 type="text"
                 value={instructorName}
                 onChange={(e) => setInstructorName(e.target.value)}
-                placeholder="예: 이저용 부장"
+                placeholder="예: 이성규 부장"
                 className="mt-1 w-full rounded-lg border border-surface-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-500"
               />
             </div>

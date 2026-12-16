@@ -252,6 +252,7 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
             (주)동우프론테크 사내교육포털 관리자
           </h1>
           <p className="mt-1 text-xs text-ink-500">
+            안전관리담당자: <strong className="text-ink-800">이성규 부장</strong> ·{' '}
             {isLive
               ? '구글 스프레드시트와 실시간 연동 중입니다.'
               : '로컬 체험 모드 데이터입니다. (구글 시트 연동 시 실제 재직 대상 직원이 표시됩니다)'}
