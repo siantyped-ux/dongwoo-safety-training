@@ -1,8 +1,10 @@
 import type {
   AdminDashboardData,
+  CertApprovalStatus,
   Course,
   Employee,
   HealthResponse,
+  KoshaCertificate,
   QuizQuestion,
   QuizSubmitResult,
   TrainingRecord,
@@ -142,6 +144,46 @@ export const api = {
     }
     const res = await postGas<{ record: TrainingRecord }>('submitSignature', params);
     return res.record;
+  },
+
+  async getMyCertificates(code: string): Promise<KoshaCertificate[]> {
+    if (!isLiveMode()) {
+      return demoStore.getMyCertificates(code);
+    }
+    const res = await postGas<{ certificates: KoshaCertificate[] }>('getMyCertificates', { code });
+    return res.certificates || [];
+  },
+
+  async submitCertificate(params: {
+    code: string;
+    trainingType: string;
+    courseName: string;
+    hours: number;
+    completedDate: string;
+    fileName: string;
+    mimeType: string;
+    fileBase64: string;
+  }): Promise<KoshaCertificate> {
+    if (!isLiveMode()) {
+      return demoStore.submitCertificate(params);
+    }
+    const res = await postGas<{ certificate: KoshaCertificate }>('submitCertificate', params);
+    return res.certificate;
+  },
+
+  async adminUpdateCertificate(
+    adminPin: string,
+    certId: string,
+    approvalStatus: CertApprovalStatus,
+    adminMemo: string
+  ): Promise<{ certId: string; approvalStatus: CertApprovalStatus }> {
+    if (!isLiveMode()) {
+      return demoStore.adminUpdateCertificate(adminPin, certId, approvalStatus, adminMemo);
+    }
+    return await postGas<{ certId: string; approvalStatus: CertApprovalStatus }>(
+      'adminUpdateCertificate',
+      { adminPin, certId, approvalStatus, adminMemo }
+    );
   },
 
   async adminLogin(adminPin: string): Promise<boolean> {

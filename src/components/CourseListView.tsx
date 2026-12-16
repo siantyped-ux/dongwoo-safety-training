@@ -9,10 +9,12 @@ import {
 } from 'lucide-react';
 import type { CompletionStatus, Course, Employee } from '../types';
 import { formatKoreanDuration } from '../utils/format';
+import { KoshaCertificateSection } from './KoshaCertificateSection';
 import { StatusBadge } from './ui/StatusBadge';
 
 interface CourseListViewProps {
   employee: Employee;
+  code: string;
   courses: Course[];
   refreshing: boolean;
   onRefresh: () => void;
@@ -21,6 +23,7 @@ interface CourseListViewProps {
 
 export function CourseListView({
   employee,
+  code,
   courses,
   refreshing,
   onRefresh,
@@ -192,6 +195,9 @@ export function CourseListView({
           })}
         </div>
       )}
+
+      {/* 법정 정기교육: 안전보건공단 무료 수료증 제출 */}
+      <KoshaCertificateSection code={code} nationality={employee.nationality} />
     </div>
   );
 }

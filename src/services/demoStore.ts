@@ -1,7 +1,9 @@
 import type {
   AdminDashboardData,
+  CertApprovalStatus,
   Course,
   Employee,
+  KoshaCertificate,
   QuizQuestion,
   QuizSubmitResult,
   TrainingRecord,
@@ -19,6 +21,7 @@ interface DemoState {
   courses: Course[];
   quizzes: QuizQuestion[];
   records: TrainingRecord[];
+  certificates?: KoshaCertificate[];
 }
 
 function nowString(): string {
@@ -415,18 +418,32 @@ export const demoStore = {
 
     const total = quizzes.length;
     const scorePercent = Math.round((correctCount / total) * 100);
-    const passed = scorePercent >= course.passScorePercent;
+    const passThreshold = Math.max(70, course.passScorePercent || 70);
+    const passed = scorePercent >= passThreshold;
     const now = nowString();
     const finalPassed = existing.quizPassed || passed;
     const signatureCompleted = Boolean(existing.signatureCompleted);
+    const currentAttempts = (existing.quizAttempts || 0) + 1;
+    const requireRewatch = !finalPassed && currentAttempts >= 3;
 
     const updated: TrainingRecord = {
       ...existing,
       lastAccessAt: now,
+      watchedSeconds: requireRewatch ? 0 : existing.watchedSeconds,
+      maxReachedSeconds: requireRewatch ? 0 : existing.maxReachedSeconds,
+      progressPercent: requireRewatch ? 0 : existing.progressPercent,
+      videoCompleted: requireRewatch ? false : true,
       quizScore: Math.max(existing.quizScore || 0, correctCount),
       quizTotal: total,
       quizPassed: finalPassed,
-      status: finalPassed ? (signatureCompleted ? '이수완료' : '서명대기') : '퀴즈대기',
+      quizAttempts: requireRewatch ? 0 : currentAttempts,
+      status: requireRewatch
+        ? '진행중'
+        : finalPassed
+          ? signatureCompleted
+            ? '이수완료'
+            : '서명대기'
+          : '퀴즈대기',
       completedAt: existing.completedAt || (finalPassed && signatureCompleted ? now : ''),
     };
 
@@ -438,8 +455,12 @@ export const demoStore = {
         correctCount,
         total,
         scorePercent,
-        passScorePercent: course.passScorePercent,
+        passScorePercent: passThreshold,
         passed,
+        attemptsUsed: currentAttempts,
+        maxAttempts: 3,
+        remainingAttempts: Math.max(0, 3 - currentAttempts),
+        requireRewatch,
         results,
       },
       record: updated,
@@ -486,6 +507,68 @@ export const demoStore = {
     return updated;
   },
 
+  getMyCertificates(code: string): KoshaCertificate[] {
+    const state = loadState();
+    const normalized = code.trim().padStart(4, '0');
+    const emp = state.employees.find((e) => e.code === normalized);
+    if (!emp) throw new Error('인증 정보를 확인할 수 없습니다.');
+    return (state.certificates || []).filter((c) => c.empId === emp.empId);
+  },
+
+  submitCertificate(params: {
+    code: string;
+    trainingType: string;
+    courseName: string;
+    hours: number;
+    completedDate: string;
+    fileName: string;
+    mimeType: string;
+    fileBase64: string;
+  }): KoshaCertificate {
+    const state = loadState();
+    const normalized = params.code.trim().padStart(4, '0');
+    const emp = state.employees.find((e) => e.code === normalized);
+    if (!emp) throw new Error('인증 정보를 확인할 수 없습니다.');
+
+    const cert: KoshaCertificate = {
+      id: `CERT-${Date.now()}`,
+      submittedAt: nowString(),
+      empId: emp.empId,
+      name: emp.name,
+      department: emp.department,
+      position: emp.position,
+      nationality: emp.nationality || '내국인',
+      trainingType: params.trainingType,
+      courseName: params.courseName,
+      hours: params.hours,
+      completedDate: params.completedDate,
+      fileName: params.fileName,
+      fileType: params.mimeType,
+      fileUrl: `data:${params.mimeType};base64,${params.fileBase64}`,
+      approvalStatus: '검토대기',
+      adminMemo: '',
+    };
+    state.certificates = [cert, ...(state.certificates || [])];
+    saveState(state);
+    return cert;
+  },
+
+  adminUpdateCertificate(
+    adminPin: string,
+    certId: string,
+    approvalStatus: CertApprovalStatus,
+    adminMemo: string
+  ) {
+    this.adminLogin(adminPin);
+    const state = loadState();
+    const target = (state.certificates || []).find((c) => c.id === certId);
+    if (!target) throw new Error('수료증 제출 내역을 찾을 수 없습니다.');
+    target.approvalStatus = approvalStatus;
+    target.adminMemo = adminMemo;
+    saveState(state);
+    return { certId, approvalStatus };
+  },
+
   adminLogin(adminPin: string) {
     const savedPin = localStorage.getItem('dongwoo_demo_admin_pin') || DEMO_ADMIN_PIN;
     if (adminPin.trim() !== savedPin) {
@@ -530,6 +613,7 @@ export const demoStore = {
         quizzes: state.quizzes.filter((q) => q.courseId === c.id),
       })),
       records: state.records,
+      certificates: state.certificates || [],
     };
   },
 

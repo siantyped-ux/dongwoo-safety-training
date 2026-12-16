@@ -38,7 +38,8 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
 
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'status' | 'courses'>('status');
+  const [activeTab, setActiveTab] = useState<'status' | 'certificates' | 'courses'>('status');
+  const [updatingCertId, setUpdatingCertId] = useState<string>('');
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>('ALL');
   const [selectedDept, setSelectedDept] = useState<string>('ALL');
@@ -291,7 +292,8 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
                 data.employees,
                 data.courses,
                 data.records,
-                selectedCourseId
+                selectedCourseId,
+                data.certificates || []
               );
             }}
             disabled={!data}
@@ -360,6 +362,17 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
             }`}
           >
             직원별 이수 현황표
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('certificates')}
+            className={`border-b-2 px-4 py-2.5 text-sm font-bold transition ${
+              activeTab === 'certificates'
+                ? 'border-brand-700 text-brand-700'
+                : 'border-transparent text-ink-500 hover:text-ink-800'
+            }`}
+          >
+            공단 수료증 관리 ({data?.certificates?.length ?? 0})
           </button>
           <button
             type="button"
@@ -499,7 +512,139 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
         </div>
       )}
 
-      {/* 탭 2: 교육 과정 관리 */}
+      {/* 탭 2: 안전보건공단 수료증 관리 */}
+      {activeTab === 'certificates' && (
+        <div className="mt-4 space-y-4">
+          <div className="rounded-2xl border border-brand-100 bg-brand-50/70 p-4 text-xs text-brand-900">
+            <strong>법정 정기교육 공식 증빙 관리:</strong> 직원들이 안전보건공단 무료
+            인터넷교육센터(<code>edu.kosha.or.kr</code>)에서 이수하고 제출한 수료증 원본은
+            구글 드라이브 <code>(주)동우프론테크 안전교육 수료증</code> 폴더에 자동 보관됩니다.
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-surface-200 bg-white shadow-xs">
+            <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-surface-200 bg-surface-50 text-ink-600">
+                  <th className="px-4 py-3 font-semibold">제출자</th>
+                  <th className="px-4 py-3 font-semibold">법정 교육 구분 / 과정명</th>
+                  <th className="px-4 py-3 font-semibold">인정시간</th>
+                  <th className="px-4 py-3 font-semibold">수료일자</th>
+                  <th className="px-4 py-3 font-semibold">증빙 파일</th>
+                  <th className="px-4 py-3 font-semibold">승인 상태</th>
+                  <th className="px-4 py-3 font-semibold">관리자 처리</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-100">
+                {!data?.certificates || data.certificates.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-10 text-center text-ink-500">
+                      아직 직원들이 제출한 안전보건공단 수료증이 없습니다.
+                    </td>
+                  </tr>
+                ) : (
+                  data.certificates.map((cert) => (
+                    <tr key={cert.id} className="hover:bg-surface-50/70">
+                      <td className="px-4 py-3 font-semibold text-ink-900">
+                        {cert.name}{' '}
+                        <span className="font-normal text-ink-400">({cert.empId})</span>
+                        <div className="text-[11px] font-normal text-ink-500">
+                          {cert.department || '-'} · {cert.position || '-'}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-ink-900">{cert.courseName}</p>
+                        <p className="text-[11px] text-ink-500">{cert.trainingType}</p>
+                      </td>
+                      <td className="px-4 py-3 font-bold text-brand-700">{cert.hours}시간</td>
+                      <td className="px-4 py-3 text-ink-600">{cert.completedDate}</td>
+                      <td className="px-4 py-3">
+                        {cert.fileUrl ? (
+                          <a
+                            href={cert.fileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-brand-600 underline"
+                          >
+                            원본 보기
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          '-'
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            cert.approvalStatus === '승인완료'
+                              ? 'bg-safe-50 text-safe-700'
+                              : cert.approvalStatus === '보완요청'
+                                ? 'bg-danger-50 text-danger-700'
+                                : 'bg-warn-50 text-warn-700'
+                          }`}
+                        >
+                          {cert.approvalStatus}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={updatingCertId === cert.id}
+                            onClick={async () => {
+                              setUpdatingCertId(cert.id);
+                              try {
+                                await api.adminUpdateCertificate(
+                                  authedPin,
+                                  cert.id,
+                                  '승인완료',
+                                  '관리자 확인 완료'
+                                );
+                                await loadDashboard(authedPin);
+                              } finally {
+                                setUpdatingCertId('');
+                              }
+                            }}
+                            className="rounded-lg bg-safe-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-safe-700 disabled:opacity-50"
+                          >
+                            승인
+                          </button>
+                          <button
+                            type="button"
+                            disabled={updatingCertId === cert.id}
+                            onClick={async () => {
+                              const memo =
+                                window.prompt('보완 요청 사유를 입력하세요:', cert.adminMemo || '') ??
+                                null;
+                              if (memo === null) return;
+                              setUpdatingCertId(cert.id);
+                              try {
+                                await api.adminUpdateCertificate(
+                                  authedPin,
+                                  cert.id,
+                                  '보완요청',
+                                  memo
+                                );
+                                await loadDashboard(authedPin);
+                              } finally {
+                                setUpdatingCertId('');
+                              }
+                            }}
+                            className="rounded-lg border border-danger-600/30 bg-danger-50 px-2.5 py-1 text-[11px] font-bold text-danger-700 hover:bg-danger-600 hover:text-white disabled:opacity-50"
+                          >
+                            보완요청
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 탭 3: 교육 과정 관리 */}
       {activeTab === 'courses' && (
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {data?.courses.map((course) => (

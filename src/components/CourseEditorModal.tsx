@@ -41,7 +41,7 @@ export function CourseEditorModal({ course, onClose, onSave }: CourseEditorModal
   const [durationSeconds, setDurationSeconds] = useState(String(course?.durationSeconds || 300));
   const [minWatchRatio, setMinWatchRatio] = useState(String(course?.minWatchRatio || 90));
   const [passScorePercent, setPassScorePercent] = useState(
-    String(course?.passScorePercent || 60)
+    String(course?.passScorePercent || 70)
   );
   const [dueDate, setDueDate] = useState(course?.dueDate || '2026-12-31');
   const [quizzes, setQuizzes] = useState<EditableQuiz[]>(() => {

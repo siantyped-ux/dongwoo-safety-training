@@ -7,9 +7,11 @@ import {
   Play,
   RotateCcw,
   Save,
+  ShieldAlert,
 } from 'lucide-react';
 import type { Course, TrainingRecord } from '../types';
 import { extractYouTubeId, formatSeconds } from '../utils/format';
+import { UI_TEXT, type QuizLang } from '../utils/i18n';
 
 interface YTPlayer {
   playVideo: () => void;
@@ -79,6 +81,7 @@ export interface ProgressSnapshot {
 interface VideoPlayerProps {
   course: Course;
   record: TrainingRecord | null;
+  lang: QuizLang;
   saving: boolean;
   lastSavedAt: string;
   onSaveProgress: (snapshot: ProgressSnapshot) => Promise<void>;
@@ -87,6 +90,7 @@ interface VideoPlayerProps {
 export function VideoPlayer({
   course,
   record,
+  lang,
   saving,
   lastSavedAt,
   onSaveProgress,
@@ -94,6 +98,9 @@ export function VideoPlayer({
   const initialWatched = record?.watchedSeconds ?? 0;
   const initialMaxReached = record?.maxReachedSeconds ?? 0;
   const initialDuration = Math.max(course.durationSeconds || 0, record?.durationSeconds || 0);
+  const t = UI_TEXT[lang];
+
+  const [safetyConfirmed, setSafetyConfirmed] = useState(Boolean(record?.videoCompleted));
 
   const [duration, setDuration] = useState(initialDuration);
   const [currentTime, setCurrentTime] = useState(initialMaxReached);
@@ -420,6 +427,27 @@ export function VideoPlayer({
           <div className="absolute left-4 right-4 top-4 z-20 flex items-center gap-2 rounded-xl bg-danger-600/95 px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
             <FastForward className="h-4 w-4 shrink-0" />
             <span>{warningMsg}</span>
+          </div>
+        )}
+
+        {/* 작업 중 · 운전 중 수강 금지 확인 게이트 (안전보건교육규정 별표 2 모바일/원격 요건) */}
+        {!safetyConfirmed && (
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-brand-900/92 p-5 text-center text-white backdrop-blur-xs sm:p-8">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-warn-600/20 text-warn-100 ring-1 ring-warn-100/30">
+              <ShieldAlert className="h-7 w-7" />
+            </div>
+            <h3 className="mt-3 text-base font-bold sm:text-lg">{t.safetyNoticeTitle}</h3>
+            <p className="mt-2 max-w-md text-xs leading-relaxed text-brand-100 sm:text-sm">
+              {t.safetyNoticeBody}
+            </p>
+            <button
+              type="button"
+              onClick={() => setSafetyConfirmed(true)}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-safe-600 px-5 py-3 text-xs font-bold text-white shadow-md transition hover:bg-safe-700 sm:text-sm"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {t.safetyNoticeAgreeBtn}
+            </button>
           </div>
         )}
 

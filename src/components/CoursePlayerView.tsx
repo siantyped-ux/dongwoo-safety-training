@@ -30,6 +30,7 @@ export function CoursePlayerView({
   const [saving, setSaving] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState('');
   const [error, setError] = useState('');
+  const [rewatchNonce, setRewatchNonce] = useState(0);
   const [lang, setLang] = useState<QuizLang>(() => nationalityToLang(employee.nationality));
 
   useEffect(() => {
@@ -200,8 +201,10 @@ export function CoursePlayerView({
       ) : (
         <div className="mt-5 space-y-6">
           <VideoPlayer
+            key={`${course.id}-${rewatchNonce}`}
             course={course}
             record={record}
+            lang={lang}
             saving={saving}
             lastSavedAt={lastSavedAt}
             onSaveProgress={handleSaveProgress}
@@ -214,6 +217,10 @@ export function CoursePlayerView({
             lang={lang}
             onChangeLang={setLang}
             onSubmitQuiz={handleSubmitQuiz}
+            onRequireRewatch={() => {
+              setRewatchNonce((n) => n + 1);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onBackToList={onBack}
           />
 

@@ -52,6 +52,12 @@ export interface LocalizedUiText {
   signNeedAgree: string;
   signSubmitBtn: string;
   signSubmittingBtn: string;
+  safetyNoticeTitle: string;
+  safetyNoticeBody: string;
+  safetyNoticeAgreeBtn: string;
+  quizRemainingAttempts: (remaining: number, max: number) => string;
+  quizRewatchNotice: string;
+  quizRewatchBtn: string;
 }
 
 export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
@@ -95,6 +101,14 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     signNeedAgree: '교육 이수 확인 동의에 체크해 주세요.',
     signSubmitBtn: '서명 제출하고 최종 이수 완료',
     signSubmittingBtn: '전자서명 및 최종 이수 기록 저장 중...',
+    safetyNoticeTitle: '작업 중 · 운전 중 수강 금지 안내',
+    safetyNoticeBody:
+      '산업안전보건교육 규정에 따라 작업 중이거나 차량·지게차 운전 중에는 절대 영상을 시청할 수 없습니다. 안전한 휴게 공간이나 지정 장소에서 수강하실 것을 확인해 주세요.',
+    safetyNoticeAgreeBtn: '안전한 장소임을 확인하고 영상 시청 시작',
+    quizRemainingAttempts: (rem, max) => `남은 재응시 기회: ${rem}회 (최대 ${max}회, 초과 시 영상 재수강)`,
+    quizRewatchNotice:
+      '평가 3회 연속 미달로 「안전보건교육규정」에 따라 영상을 처음부터 90% 이상 재수강한 뒤 다시 응시해야 합니다.',
+    quizRewatchBtn: '영상 처음부터 다시 시청하기',
   },
   zh: {
     step1: '观看视频',
@@ -136,6 +150,14 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     signNeedAgree: '请勾选安全教育结业确认同意项。',
     signSubmitBtn: '提交签名并完成结业',
     signSubmittingBtn: '正在保存签名与结业记录...',
+    safetyNoticeTitle: '禁止在作业中或驾驶中观看视频',
+    safetyNoticeBody:
+      '根据产业安全保健教育规定，严禁在作业期间或驾驶车辆、叉车时观看安全教育视频。请确认您目前处于安全的休息空间或指定场所。',
+    safetyNoticeAgreeBtn: '确认处于安全场所并开始观看',
+    quizRemainingAttempts: (rem, max) => `剩余补考机会：${rem} 次（最多 ${max} 次，超过需重看视频）`,
+    quizRewatchNotice:
+      '连续3次未通过测验，根据安全教育规定，需重新观看视频90%以上后方可再次参加测验。',
+    quizRewatchBtn: '重新观看教育视频',
   },
   bn: {
     step1: 'ভিডিও দেখা',
@@ -177,5 +199,13 @@ export const UI_TEXT: Record<QuizLang, LocalizedUiText> = {
     signNeedAgree: 'অনুগ্রহ করে সম্মতি চেকবক্সে টিক দিন।',
     signSubmitBtn: 'স্বাক্ষর জমা দিয়ে সমাপ্ত করুন',
     signSubmittingBtn: 'স্বাক্ষর ও তথ্য সংরক্ষণ হচ্ছে...',
+    safetyNoticeTitle: 'কাজ বা গাড়ি চালানোর সময় ভিডিও দেখা নিষেধ',
+    safetyNoticeBody:
+      'নিরাপত্তা প্রশিক্ষণ বিধি অনুযায়ী, কাজ করার সময় বা গাড়ি/ফর্কলিফট চালানোর সময় কখনোই ভিডিও দেখা যাবে না। অনুগ্রহ করে নিশ্চিত করুন যে আপনি নিরাপদ স্থানে বসে ভিডিওটি দেখছেন।',
+    safetyNoticeAgreeBtn: 'নিরাপদ স্থানে আছি নিশ্চিত করে ভিডিও শুরু করুন',
+    quizRemainingAttempts: (rem, max) => `বাকি সুযোগ: ${rem} বার (সর্বোচ্চ ${max} বার, এরপর পুনরায় ভিডিও দেখতে হবে)`,
+    quizRewatchNotice:
+      'টানা ৩ বার অকৃতকার্য হওয়ায় বিধি অনুযায়ী ভিডিওটি পুনরায় ৯০% এর বেশি দেখে আবার কুইজ দিতে হবে।',
+    quizRewatchBtn: 'ভিডিও আবার শুরু থেকে দেখুন',
   },
 };

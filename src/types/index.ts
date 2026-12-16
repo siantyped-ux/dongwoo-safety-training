@@ -34,6 +34,7 @@ export interface TrainingRecord {
   completedAt: string;
   signatureCompleted?: boolean;
   signatureDataUrl?: string;
+  quizAttempts?: number;
 }
 
 export interface QuizTranslation {
@@ -92,7 +93,32 @@ export interface QuizSubmitResult {
   scorePercent: number;
   passScorePercent: number;
   passed: boolean;
+  attemptsUsed?: number;
+  maxAttempts?: number;
+  remainingAttempts?: number;
+  requireRewatch?: boolean;
   results: QuizItemResult[];
+}
+
+export type CertApprovalStatus = '검토대기' | '승인완료' | '보완요청';
+
+export interface KoshaCertificate {
+  id: string;
+  submittedAt: string;
+  empId: string;
+  name: string;
+  department: string;
+  position: string;
+  nationality?: string;
+  trainingType: string;
+  courseName: string;
+  hours: number;
+  completedDate: string;
+  fileName: string;
+  fileType: string;
+  fileUrl: string;
+  approvalStatus: CertApprovalStatus;
+  adminMemo: string;
 }
 
 export interface HealthResponse {
@@ -112,4 +138,5 @@ export interface AdminDashboardData {
   employees: Employee[];
   courses: Course[];
   records: TrainingRecord[];
+  certificates?: KoshaCertificate[];
 }

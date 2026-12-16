@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Printer, X } from 'lucide-react';
+import { useMemo, useState, type ChangeEvent } from 'react';
+import { ImagePlus, Printer, Trash2, X } from 'lucide-react';
 import type { Course, Employee, TrainingRecord } from '../types';
 import { formatKoreanDuration } from '../utils/format';
 
@@ -10,6 +10,19 @@ interface TrainingReportModalProps {
   initialCourseId: string;
   onClose: () => void;
 }
+
+const EDUCATION_METHODS = [
+  '비대면 실시간 화상교육 (Google Meet) + 온라인 확인평가 · 본인 전자서명',
+  '집체교육 (사내 강사 주관 · 시청각 자료 활용) + 확인평가 · 본인 전자서명',
+  '사내 자체 인터넷 원격교육 (시청시간 검증 · 확인평가 · 본인 전자서명)',
+];
+
+const INSTRUCTOR_QUALIFICATIONS = [
+  '안전보건관리책임자 (대표이사)',
+  '관리감독자 (부서장 / 팀장)',
+  '해당 작업 3년 이상 경력 사업주 지정 강사 (안전보건교육규정 별표 1)',
+  '안전관리자 / 안전보건관리담당자 / 외부 전문강사',
+];
 
 export function TrainingReportModal({
   employees,
@@ -24,6 +37,14 @@ export function TrainingReportModal({
       : courses[0]?.id || '';
 
   const [courseId, setCourseId] = useState(defaultCourseId);
+  const [eduMethod, setEduMethod] = useState(EDUCATION_METHODS[0]);
+  const [eduDateTime, setEduDateTime] = useState(
+    () => `${new Date().toISOString().slice(0, 10)} 14:00 ~ 15:00`
+  );
+  const [eduPlace, setEduPlace] = useState('비대면 화상회의실 (Google Meet) / 사업장');
+  const [instructorName, setInstructorName] = useState('');
+  const [instructorQual, setInstructorQual] = useState(INSTRUCTOR_QUALIFICATIONS[1]);
+  const [photos, setPhotos] = useState<string[]>([]);
 
   const course = courses.find((c) => c.id === courseId) || null;
 
@@ -44,48 +65,161 @@ export function TrainingReportModal({
     });
   }, [course, employees, records]);
 
+  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 2 - photos.length);
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const url = String(reader.result || '');
+        if (url) {
+          setPhotos((prev) => (prev.length < 2 ? [...prev, url] : prev));
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
   const completedCount = attendeeRows.filter((r) => r.rec?.status === '이수완료').length;
   const totalCount = attendeeRows.length;
   const completionRate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
   const printDate = new Date().toISOString().slice(0, 10);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/60 p-3 backdrop-blur-xs sm:p-6">
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-surface-200 bg-white shadow-2xl">
-        {/* 상단 컨트롤 바 (인쇄 제외) */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 bg-surface-50 px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-sm font-bold text-ink-900">안전보건교육 실시일지 미리보기</h2>
-            <select
-              value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
-              className="rounded-lg border border-surface-200 bg-white px-2.5 py-1.5 text-xs font-medium text-ink-700 outline-none focus:border-brand-500"
-            >
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/60 p-3 backdrop-blur-xs sm:p-5">
+      <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-surface-200 bg-white shadow-2xl">
+        {/* 상단 컨트롤 및 법정 기재항목 입력 바 (인쇄 제외) */}
+        <div className="no-print border-b border-surface-200 bg-surface-50 px-5 py-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-ink-900">
+                산업안전보건교육 실시일지 (법정 증빙 서식)
+              </h2>
+              <select
+                value={courseId}
+                onChange={(e) => setCourseId(e.target.value)}
+                className="rounded-lg border border-surface-200 bg-white px-2.5 py-1.5 text-xs font-medium text-ink-700 outline-none focus:border-brand-500"
+              >
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                disabled={!course}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-50"
+              >
+                <Printer className="h-4 w-4" />
+                인쇄 / PDF 저장
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg p-1.5 text-ink-400 hover:bg-surface-200 hover:text-ink-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              disabled={!course}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-50"
-            >
-              <Printer className="h-4 w-4" />
-              인쇄 / PDF 저장
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-ink-400 hover:bg-surface-200 hover:text-ink-700"
-            >
-              <X className="h-5 w-5" />
-            </button>
+          {/* 교육방법 · 강사자격 · 증빙사진 설정 */}
+          <div className="grid gap-2.5 rounded-xl border border-surface-200 bg-white p-3 text-xs sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="block font-semibold text-ink-600">교육 방법</label>
+              <select
+                value={eduMethod}
+                onChange={(e) => setEduMethod(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-surface-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-500"
+              >
+                {EDUCATION_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-ink-600">실시 일시</label>
+              <input
+                type="text"
+                value={eduDateTime}
+                onChange={(e) => setEduDateTime(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-surface-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-500"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-ink-600">강사(감수자) 성명</label>
+              <input
+                type="text"
+                value={instructorName}
+                onChange={(e) => setInstructorName(e.target.value)}
+                placeholder="예: 이저용 부장"
+                className="mt-1 w-full rounded-lg border border-surface-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-500"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-ink-600">법정 강사 자격 근거</label>
+              <select
+                value={instructorQual}
+                onChange={(e) => setInstructorQual(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-surface-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-500"
+              >
+                {INSTRUCTOR_QUALIFICATIONS.map((q) => (
+                  <option key={q} value={q}>
+                    {q}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-ink-600">교육 장소</label>
+              <input
+                type="text"
+                value={eduPlace}
+                onChange={(e) => setEduPlace(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-surface-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-100 pt-2 sm:col-span-3">
+              <div className="flex items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-100">
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>Google Meet 캡처 / 현장 교육 사진 첨부 ({photos.length}/2)</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={photos.length >= 2}
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
+                {photos.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotos([])}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-danger-600 hover:bg-danger-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    사진 초기화
+                  </button>
+                )}
+              </div>
+              <span className="text-[11px] text-ink-500">
+                ※ 비대면 실시간(Google Meet) 또는 집체교육 시 강사 자격 기재 + 현장/화상 캡처 사진 첨부를 권장합니다.
+              </span>
+            </div>
           </div>
         </div>
 
@@ -108,7 +242,7 @@ export function TrainingReportModal({
                     산업안전보건교육 실시일지
                   </h1>
                   <p className="mt-1 text-xs text-ink-500">
-                    출력일: {printDate} · 교육코드: {course.id}
+                    출력일: {printDate} · 교육코드: {course.id} · 보관기간: 3년
                   </p>
                 </div>
 
@@ -147,24 +281,40 @@ export function TrainingReportModal({
                       {course.category || '정기안전교육'}
                     </td>
                     <th className="w-28 border border-ink-700 bg-surface-50 px-3 py-2 text-left font-semibold">
-                      교육 기한
+                      실시 일시
                     </th>
-                    <td className="border border-ink-700 px-3 py-2">
-                      {course.dueDate || '-'}
-                    </td>
+                    <td className="border border-ink-700 px-3 py-2">{eduDateTime || '-'}</td>
                   </tr>
                   <tr>
                     <th className="border border-ink-700 bg-surface-50 px-3 py-2 text-left font-semibold">
-                      교육 방법
+                      교육 장소
                     </th>
-                    <td className="border border-ink-700 px-3 py-2">
-                      온라인 원격 영상교육 (시청시간 검증 · 확인평가 · 본인 전자서명)
-                    </td>
+                    <td className="border border-ink-700 px-3 py-2">{eduPlace || '-'}</td>
                     <th className="border border-ink-700 bg-surface-50 px-3 py-2 text-left font-semibold">
                       이수 현황
                     </th>
                     <td className="border border-ink-700 px-3 py-2 font-semibold">
                       대상 {totalCount}명 / 이수 {completedCount}명 ({completionRate}%)
+                    </td>
+                  </tr>
+                  <tr>
+                    <th className="border border-ink-700 bg-surface-50 px-3 py-2 text-left font-semibold">
+                      강사 (감수자)
+                    </th>
+                    <td className="border border-ink-700 px-3 py-2 font-semibold">
+                      {instructorName.trim() || '(서명 시 기재)'}
+                    </td>
+                    <th className="border border-ink-700 bg-surface-50 px-3 py-2 text-left font-semibold">
+                      강사 자격 근거
+                    </th>
+                    <td className="border border-ink-700 px-3 py-2">{instructorQual}</td>
+                  </tr>
+                  <tr>
+                    <th className="border border-ink-700 bg-surface-50 px-3 py-2 text-left font-semibold">
+                      교육 방법
+                    </th>
+                    <td colSpan={3} className="border border-ink-700 px-3 py-2">
+                      {eduMethod}
                     </td>
                   </tr>
                   <tr>
@@ -185,7 +335,7 @@ export function TrainingReportModal({
               <table className="mt-2 w-full border-collapse border border-ink-700 text-center text-[11px]">
                 <thead>
                   <tr className="bg-surface-50 font-semibold text-ink-800">
-                    <th className="w-9 border border-ink-700 py-2">No</th>
+                    <th className="w-8 border border-ink-700 py-2">No</th>
                     <th className="w-16 border border-ink-700 py-2">부서</th>
                     <th className="w-14 border border-ink-700 py-2">직급</th>
                     <th className="w-20 border border-ink-700 py-2">성명</th>
@@ -237,10 +387,32 @@ export function TrainingReportModal({
                 </tbody>
               </table>
 
+              {/* 현장 / Google Meet 증빙 사진 섹션 */}
+              {photos.length > 0 && (
+                <div className="mt-5">
+                  <h2 className="text-sm font-bold text-ink-900">
+                    교육 실시 증빙 사진 (화상교육 캡처 / 현장 사진)
+                  </h2>
+                  <div className="mt-2 grid grid-cols-2 gap-3">
+                    {photos.map((src, i) => (
+                      <div
+                        key={i}
+                        className="overflow-hidden rounded-lg border border-ink-700 bg-surface-50 p-1.5"
+                      >
+                        <img
+                          src={src}
+                          alt={`교육 실시 증빙 사진 ${i + 1}`}
+                          className="h-44 w-full object-contain bg-white"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <p className="mt-4 text-[10px] leading-relaxed text-ink-500">
-                ※ 본 문서는 (주)동우프론테크 온라인 안전보건교육 시스템을 통해 기록된 직원별
-                고유 출퇴근번호 인증, 영상 시청 시간, 확인 퀴즈 평가 및 본인 전자서명 데이터를
-                기반으로 자동 생성되었습니다.
+                ※ 본 문서는 「산업안전보건법」 제29조 및 「안전보건교육규정」에 따라 작성된 교육
+                실시 증빙 자료이며, 강사 자격 증빙서류와 함께 최소 3년간 보관합니다.
               </p>
             </div>
           )}

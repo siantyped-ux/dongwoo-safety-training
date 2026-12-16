@@ -19,6 +19,7 @@ interface QuizPanelProps {
   lang: QuizLang;
   onChangeLang: (lang: QuizLang) => void;
   onSubmitQuiz: (answers: number[]) => Promise<QuizSubmitResult>;
+  onRequireRewatch: () => void;
   onBackToList: () => void;
 }
 
@@ -37,6 +38,7 @@ export function QuizPanel({
   lang,
   onChangeLang,
   onSubmitQuiz,
+  onRequireRewatch,
   onBackToList,
 }: QuizPanelProps) {
   const [answers, setAnswers] = useState<Record<number, number>>({});
@@ -102,7 +104,12 @@ export function QuizPanel({
             {t.quizTitle}
           </h2>
           <p className="mt-0.5 text-xs text-ink-500">
-            {t.quizSummary(quizzes.length, course.passScorePercent)}
+            {t.quizSummary(quizzes.length, Math.max(70, course.passScorePercent || 70))}
+            {!quizAlreadyPassed && videoCompleted && (
+              <span className="ml-2 font-semibold text-brand-700">
+                · {t.quizRemainingAttempts(Math.max(0, 3 - (record?.quizAttempts || 0)), 3)}
+              </span>
+            )}
           </p>
         </div>
 
@@ -178,6 +185,16 @@ export function QuizPanel({
                 result.passScorePercent
               )}
             </p>
+            {!result.passed && result.requireRewatch && (
+              <p className="mt-2 rounded-xl bg-danger-50 px-3.5 py-2 text-xs font-bold text-danger-700">
+                {t.quizRewatchNotice}
+              </p>
+            )}
+            {!result.passed && !result.requireRewatch && typeof result.remainingAttempts === 'number' && (
+              <p className="mt-1.5 text-xs font-semibold">
+                {t.quizRemainingAttempts(result.remainingAttempts, result.maxAttempts || 3)}
+              </p>
+            )}
           </div>
 
           <div className="space-y-3">
@@ -225,7 +242,19 @@ export function QuizPanel({
           </div>
 
           <div className="flex flex-wrap justify-end gap-2 pt-2">
-            {!result.passed && (
+            {!result.passed && result.requireRewatch ? (
+              <button
+                type="button"
+                onClick={() => {
+                  handleRetry();
+                  onRequireRewatch();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-danger-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-danger-700"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {t.quizRewatchBtn}
+              </button>
+            ) : !result.passed ? (
               <button
                 type="button"
                 onClick={handleRetry}
@@ -234,7 +263,7 @@ export function QuizPanel({
                 <RotateCcw className="h-4 w-4" />
                 {t.quizRetryBtn}
               </button>
-            )}
+            ) : null}
             <button
               type="button"
               onClick={onBackToList}

@@ -22,7 +22,11 @@ const SHEET_NAMES = {
   QUIZZES: '퀴즈문항',
   RECORDS: '시청및이수기록',
   SUMMARY: '교육이수현황',
+  CERTIFICATES: '공단수료증제출',
 };
+
+const MAX_QUIZ_ATTEMPTS = 3;
+const CERT_DRIVE_FOLDER_NAME = '(주)동우프론테크 안전교육 수료증';
 
 const PERMANENT_EXCLUDED_IDS = ['E003', 'E017'];
 const PERMANENT_EXCLUDED_NAMES = ['이은규', '김선재'];
@@ -135,6 +139,10 @@ function doPost(e) {
         return handleSubmitQuiz_(body);
       case 'submitSignature':
         return handleSubmitSignature_(body);
+      case 'getMyCertificates':
+        return handleGetMyCertificates_(body);
+      case 'submitCertificate':
+        return handleSubmitCertificate_(body);
       case 'adminLogin':
         return handleAdminLogin_(body);
       case 'adminChangePin':
@@ -147,6 +155,8 @@ function doPost(e) {
         return handleAdminSaveCourse_(body);
       case 'adminToggleCourse':
         return handleAdminToggleCourse_(body);
+      case 'adminUpdateCertificate':
+        return handleAdminUpdateCertificate_(body);
       default:
         return jsonResponse_({ ok: false, error: '지원하지 않는 요청입니다: ' + action });
     }
@@ -383,7 +393,8 @@ function loadQuizzesByCourse_(ss, courseId, includeAnswer) {
 function loadRecords_(ss) {
   const sheet = ss.getSheetByName(SHEET_NAMES.RECORDS);
   if (!sheet || sheet.getLastRow() < 2) return [];
-  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 21).getValues();
+  const colCount = Math.max(21, Math.min(sheet.getLastColumn(), 22));
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, colCount).getValues();
   const list = [];
 
   for (let i = 0; i < rows.length; i++) {
@@ -413,6 +424,43 @@ function loadRecords_(ss) {
       completedAt: String(r[18] || '').trim(),
       signatureCompleted: toBool_(r[19]),
       signatureDataUrl: String(r[20] || '').trim(),
+      quizAttempts: toNumber_(r[21], 0),
+    });
+  }
+  return list;
+}
+
+function loadCertificates_(ss) {
+  const sheet = ss.getSheetByName(SHEET_NAMES.CERTIFICATES);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 16).getValues();
+  const list = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const id = String(r[0] || '').trim();
+    if (!id) continue;
+    list.push({
+      rowIndex: i + 2,
+      id: id,
+      submittedAt: String(r[1] || '').trim(),
+      empId: String(r[2] || '').trim(),
+      name: String(r[3] || '').trim(),
+      department: String(r[4] || '').trim(),
+      position: String(r[5] || '').trim(),
+      nationality: String(r[6] || '').trim() || '내국인',
+      trainingType: String(r[7] || '정기안전보건교육').trim(),
+      courseName: String(r[8] || '').trim(),
+      hours: toNumber_(r[9], 0),
+      completedDate:
+        r[10] instanceof Date
+          ? Utilities.formatDate(r[10], 'Asia/Seoul', 'yyyy-MM-dd')
+          : String(r[10] || '').trim(),
+      fileName: String(r[11] || '').trim(),
+      fileType: String(r[12] || '').trim(),
+      fileUrl: String(r[13] || '').trim(),
+      approvalStatus: String(r[14] || '검토대기').trim(),
+      adminMemo: String(r[15] || '').trim(),
     });
   }
   return list;
@@ -587,6 +635,7 @@ function handleSaveProgress_(body) {
       completedAt,
       signatureCompleted,
       signatureDataUrl,
+      existing ? existing.quizAttempts || 0 : 0,
     ];
 
     if (existing) {
@@ -619,6 +668,7 @@ function handleSaveProgress_(body) {
         completedAt: completedAt,
         signatureCompleted: signatureCompleted,
         signatureDataUrl: signatureDataUrl,
+        quizAttempts: existing ? existing.quizAttempts || 0 : 0,
       },
     });
   } finally {
@@ -673,14 +723,30 @@ function handleSubmitQuiz_(body) {
 
     const total = quizzes.length;
     const scorePercent = Math.round((correctCount / total) * 100);
-    const passed = scorePercent >= course.passScorePercent;
+    const passThreshold = Math.max(70, course.passScorePercent || 70);
+    const passed = scorePercent >= passThreshold;
     const now = nowKstString_();
 
     const finalPassed = existing.quizPassed || passed;
     const bestScore = Math.max(existing.quizScore || 0, correctCount);
     const signatureCompleted = Boolean(existing.signatureCompleted);
     const signatureDataUrl = existing.signatureDataUrl || '';
-    const status = finalPassed ? (signatureCompleted ? '이수완료' : '서명대기') : '퀴즈대기';
+    const prevAttempts = existing.quizAttempts || 0;
+    const currentAttempts = finalPassed ? prevAttempts + 1 : prevAttempts + 1;
+    const requireRewatch = !finalPassed && currentAttempts >= MAX_QUIZ_ATTEMPTS;
+
+    const nextWatched = requireRewatch ? 0 : existing.watchedSeconds;
+    const nextMaxReached = requireRewatch ? 0 : existing.maxReachedSeconds;
+    const nextProgress = requireRewatch ? 0 : existing.progressPercent;
+    const nextVideoCompleted = requireRewatch ? false : true;
+    const nextAttempts = requireRewatch ? 0 : currentAttempts;
+    const status = requireRewatch
+      ? '진행중'
+      : finalPassed
+        ? signatureCompleted
+          ? '이수완료'
+          : '서명대기'
+        : '퀴즈대기';
     const completedAt = existing.completedAt || (finalPassed && signatureCompleted ? now : '');
 
     const sheet = ss.getSheetByName(SHEET_NAMES.RECORDS);
@@ -694,11 +760,11 @@ function handleSubmitQuiz_(body) {
       emp.position,
       existing.firstAccessAt,
       now,
-      existing.watchedSeconds,
-      existing.maxReachedSeconds,
+      nextWatched,
+      nextMaxReached,
       existing.durationSeconds,
-      existing.progressPercent,
-      true,
+      nextProgress,
+      nextVideoCompleted,
       bestScore,
       total,
       finalPassed,
@@ -706,6 +772,7 @@ function handleSubmitQuiz_(body) {
       completedAt,
       signatureCompleted,
       signatureDataUrl,
+      nextAttempts,
     ];
     sheet.getRange(existing.rowIndex, 1, 1, rowData.length).setValues([rowData]);
 
@@ -715,8 +782,12 @@ function handleSubmitQuiz_(body) {
         correctCount: correctCount,
         total: total,
         scorePercent: scorePercent,
-        passScorePercent: course.passScorePercent,
+        passScorePercent: passThreshold,
         passed: passed,
+        attemptsUsed: currentAttempts,
+        maxAttempts: MAX_QUIZ_ATTEMPTS,
+        remainingAttempts: Math.max(0, MAX_QUIZ_ATTEMPTS - currentAttempts),
+        requireRewatch: requireRewatch,
         results: results,
       },
       record: {
@@ -729,11 +800,11 @@ function handleSubmitQuiz_(body) {
         position: emp.position,
         firstAccessAt: existing.firstAccessAt,
         lastAccessAt: now,
-        watchedSeconds: existing.watchedSeconds,
-        maxReachedSeconds: existing.maxReachedSeconds,
+        watchedSeconds: nextWatched,
+        maxReachedSeconds: nextMaxReached,
         durationSeconds: existing.durationSeconds,
-        progressPercent: existing.progressPercent,
-        videoCompleted: true,
+        progressPercent: nextProgress,
+        videoCompleted: nextVideoCompleted,
         quizScore: bestScore,
         quizTotal: total,
         quizPassed: finalPassed,
@@ -741,6 +812,7 @@ function handleSubmitQuiz_(body) {
         completedAt: completedAt,
         signatureCompleted: signatureCompleted,
         signatureDataUrl: signatureDataUrl,
+        quizAttempts: nextAttempts,
       },
     });
   } finally {
@@ -812,6 +884,7 @@ function handleSubmitSignature_(body) {
       completedAt,
       true,
       signatureDataUrl,
+      existing.quizAttempts || 0,
     ];
     sheet.getRange(existing.rowIndex, 1, 1, rowData.length).setValues([rowData]);
 
@@ -839,8 +912,149 @@ function handleSubmitSignature_(body) {
         completedAt: completedAt,
         signatureCompleted: true,
         signatureDataUrl: signatureDataUrl,
+        quizAttempts: existing.quizAttempts || 0,
       },
     });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getOrCreateCertFolder_() {
+  const iter = DriveApp.getFoldersByName(CERT_DRIVE_FOLDER_NAME);
+  if (iter.hasNext()) {
+    return iter.next();
+  }
+  return DriveApp.createFolder(CERT_DRIVE_FOLDER_NAME);
+}
+
+function handleGetMyCertificates_(body) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const emp = findEmployeeByCode_(ss, body.code);
+  const all = loadCertificates_(ss);
+  const mine = all.filter(function (c) {
+    return c.empId === emp.empId;
+  });
+  return jsonResponse_({ ok: true, certificates: mine });
+}
+
+function handleSubmitCertificate_(body) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const emp = findEmployeeByCode_(ss, body.code);
+    const trainingType = String(body.trainingType || '정기안전보건교육').trim();
+    const courseName = String(body.courseName || '').trim();
+    const hours = toNumber_(body.hours, 0);
+    const completedDate = String(body.completedDate || todayKstString_()).trim();
+    const fileName = String(body.fileName || 'certificate').trim();
+    const mimeType = String(body.mimeType || 'application/octet-stream').trim();
+    const fileBase64 = String(body.fileBase64 || '').trim();
+
+    if (!courseName) {
+      throw new Error('수료한 교육 과정명을 입력해 주세요.');
+    }
+    if (!fileBase64) {
+      throw new Error('수료증 파일(PDF 또는 사진)을 첨부해 주세요.');
+    }
+
+    let fileUrl = '';
+    const safeFileName =
+      emp.empId + '_' + emp.name + '_' + completedDate + '_' + fileName.replace(/[\\/:*?"<>|]/g, '_');
+
+    try {
+      const bytes = Utilities.base64Decode(fileBase64);
+      const blob = Utilities.newBlob(bytes, mimeType, safeFileName);
+      const folder = getOrCreateCertFolder_();
+      const file = folder.createFile(blob);
+      fileUrl = file.getUrl();
+    } catch (driveErr) {
+      // Drive 권한 미승인 시 경량 이미지는 시트 내 데이터 URL로 임시 보관 가능
+      const inlineDataUrl = 'data:' + mimeType + ';base64,' + fileBase64;
+      if (mimeType.indexOf('image/') === 0 && inlineDataUrl.length < 48000) {
+        fileUrl = inlineDataUrl;
+      } else {
+        throw new Error(
+          '수료증 원본을 구글 드라이브에 저장하려면 관리자가 Apps Script에서 Drive 권한을 1회 승인해야 합니다. (' +
+            (driveErr.message || String(driveErr)) +
+            ')'
+        );
+      }
+    }
+
+    const sheet = ss.getSheetByName(SHEET_NAMES.CERTIFICATES);
+    if (!sheet) {
+      throw new Error("구글 시트에 '공단수료증제출' 탭이 없습니다.");
+    }
+
+    const now = nowKstString_();
+    const certId = 'CERT-' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd-HHmmss') + '-' + emp.empId;
+    const rowData = [
+      certId,
+      now,
+      emp.empId,
+      emp.name,
+      emp.department,
+      emp.position,
+      emp.nationality || '내국인',
+      trainingType,
+      courseName,
+      hours,
+      completedDate,
+      fileName,
+      mimeType,
+      fileUrl,
+      '검토대기',
+      '',
+    ];
+    sheet.appendRow(rowData);
+
+    return jsonResponse_({
+      ok: true,
+      certificate: {
+        id: certId,
+        submittedAt: now,
+        empId: emp.empId,
+        name: emp.name,
+        department: emp.department,
+        position: emp.position,
+        nationality: emp.nationality || '내국인',
+        trainingType: trainingType,
+        courseName: courseName,
+        hours: hours,
+        completedDate: completedDate,
+        fileName: fileName,
+        fileType: mimeType,
+        fileUrl: fileUrl,
+        approvalStatus: '검토대기',
+        adminMemo: '',
+      },
+    });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAdminUpdateCertificate_(body) {
+  assertAdmin_(body);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const certId = String(body.certId || '').trim();
+    const approvalStatus = String(body.approvalStatus || '승인완료').trim();
+    const adminMemo = String(body.adminMemo || '').trim();
+    const list = loadCertificates_(ss);
+    const target = list.find(function (c) {
+      return c.id === certId;
+    });
+    if (!target) {
+      throw new Error('해당 수료증 제출 기록을 찾을 수 없습니다.');
+    }
+    const sheet = ss.getSheetByName(SHEET_NAMES.CERTIFICATES);
+    sheet.getRange(target.rowIndex, 15, 1, 2).setValues([[approvalStatus, adminMemo]]);
+    return jsonResponse_({ ok: true, certId: certId, approvalStatus: approvalStatus });
   } finally {
     lock.releaseLock();
   }
@@ -918,6 +1132,7 @@ function handleAdminDashboard_(body) {
   const empData = loadEmployees_(ss);
   const courses = loadCourses_(ss, true);
   const records = loadRecords_(ss);
+  const certificates = loadCertificates_(ss);
 
   const coursesWithQuizzes = courses.map(function (c) {
     return Object.assign({}, c, {
@@ -945,6 +1160,7 @@ function handleAdminDashboard_(body) {
     employees: safeEmployees,
     courses: coursesWithQuizzes,
     records: records,
+    certificates: certificates,
   });
 }
 
