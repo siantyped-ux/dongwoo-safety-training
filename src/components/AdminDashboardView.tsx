@@ -1,24 +1,28 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   Edit3,
   ExternalLink,
   FileSpreadsheet,
   KeyRound,
+  Link2,
   Lock,
   Loader2,
   PenTool,
   Plus,
   Printer,
   RefreshCw,
+  Save,
   ToggleLeft,
   ToggleRight,
   Users,
   Video,
 } from 'lucide-react';
 import { api } from '../services/api';
-import type { AdminDashboardData, CompletionStatus, Course } from '../types';
+import type { AdminDashboardData, CompletionStatus, Course, KoshaLinks } from '../types';
 import { exportTrainingExcel } from '../utils/excelExport';
 import { formatKoreanDuration } from '../utils/format';
 import { AdminPinModal } from './AdminPinModal';
@@ -40,6 +44,14 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'status' | 'certificates' | 'courses'>('status');
   const [updatingCertId, setUpdatingCertId] = useState<string>('');
+  const [copiedCourseId, setCopiedCourseId] = useState<string>('');
+  const [koshaLinks, setKoshaLinks] = useState<KoshaLinks>({
+    production: 'https://edu.kosha.or.kr/',
+    office: '',
+    supervisor: '',
+  });
+  const [savingLinks, setSavingLinks] = useState(false);
+  const [linksSavedNotice, setLinksSavedNotice] = useState('');
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>('ALL');
   const [selectedDept, setSelectedDept] = useState<string>('ALL');
@@ -55,8 +67,36 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
     try {
       const res = await api.adminDashboard(pin);
       setData(res);
+      if (res.koshaLinks) {
+        setKoshaLinks(res.koshaLinks);
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCopyCourseLink = async (courseId: string) => {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const directUrl = `${baseUrl}?course=${encodeURIComponent(courseId)}`;
+    try {
+      await navigator.clipboard.writeText(directUrl);
+      setCopiedCourseId(courseId);
+      window.setTimeout(() => setCopiedCourseId(''), 2500);
+    } catch {
+      window.prompt('아래 특정 교육 직통 링크를 복사해 직원에게 공유하세요:', directUrl);
+    }
+  };
+
+  const handleSaveKoshaLinks = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingLinks(true);
+    setLinksSavedNotice('');
+    try {
+      const saved = await api.adminSaveKoshaLinks(authedPin, koshaLinks);
+      setKoshaLinks(saved);
+      setLinksSavedNotice('지정된 공단 교육 링크가 저장되어 직원 화면에 즉시 반영되었습니다.');
+    } finally {
+      setSavingLinks(false);
     }
   };
 
@@ -515,6 +555,86 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
       {/* 탭 2: 안전보건공단 수료증 관리 */}
       {activeTab === 'certificates' && (
         <div className="mt-4 space-y-4">
+          {/* 직무별 특정 공단 무료교육 링크 지정 */}
+          <form
+            onSubmit={handleSaveKoshaLinks}
+            className="rounded-2xl border border-brand-200 bg-white p-4 shadow-xs sm:p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink-900">
+                  <Link2 className="h-4 w-4 text-brand-600" />
+                  직무별 특정 공단 무료교육 링크 붙여넣기
+                </h3>
+                <p className="mt-0.5 text-xs text-ink-500">
+                  안전보건공단(<code>edu.kosha.or.kr</code>)에서 특정 과정을 골라 링크를 붙여넣으면
+                  직원 화면에 바로가기 버튼이 자동으로 표시됩니다.
+                </p>
+              </div>
+              <button
+                type="submit"
+                disabled={savingLinks}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-50"
+              >
+                {savingLinks ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                링크 저장
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-semibold text-ink-700">
+                  생산직 지정 공단교육 링크
+                </label>
+                <input
+                  type="url"
+                  value={koshaLinks.production}
+                  onChange={(e) =>
+                    setKoshaLinks((prev) => ({ ...prev, production: e.target.value }))
+                  }
+                  placeholder="https://edu.kosha.or.kr/..."
+                  className="mt-1 w-full rounded-xl border border-surface-200 px-3 py-2 text-xs outline-none focus:border-brand-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink-700">
+                  사무직 지정 공단교육 링크 (선택)
+                </label>
+                <input
+                  type="url"
+                  value={koshaLinks.office}
+                  onChange={(e) =>
+                    setKoshaLinks((prev) => ({ ...prev, office: e.target.value }))
+                  }
+                  placeholder="https://edu.kosha.or.kr/..."
+                  className="mt-1 w-full rounded-xl border border-surface-200 px-3 py-2 text-xs outline-none focus:border-brand-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-ink-700">
+                  관리감독자 지정 교육 링크 (선택)
+                </label>
+                <input
+                  type="url"
+                  value={koshaLinks.supervisor}
+                  onChange={(e) =>
+                    setKoshaLinks((prev) => ({ ...prev, supervisor: e.target.value }))
+                  }
+                  placeholder="https://edu.kosha.or.kr/..."
+                  className="mt-1 w-full rounded-xl border border-surface-200 px-3 py-2 text-xs outline-none focus:border-brand-500"
+                />
+              </div>
+            </div>
+
+            {linksSavedNotice && (
+              <p className="text-xs font-semibold text-safe-700">{linksSavedNotice}</p>
+            )}
+          </form>
+
           <div className="rounded-2xl border border-brand-100 bg-brand-50/70 p-4 text-xs text-brand-900">
             <strong>법정 정기교육 공식 증빙 관리:</strong> 직원들이 안전보건공단 무료
             인터넷교육센터(<code>edu.kosha.or.kr</code>)에서 이수하고 제출한 수료증 원본은
@@ -695,7 +815,28 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
                 <span>기한 {course.dueDate || '미지정'}</span>
               </div>
 
-              <div className="mt-4 flex justify-end">
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCourseLink(course.id)}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    copiedCourseId === course.id
+                      ? 'border-safe-100 bg-safe-50 text-safe-700'
+                      : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
+                  }`}
+                >
+                  {copiedCourseId === course.id ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      링크 복사됨!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      직통 링크 복사
+                    </>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => {

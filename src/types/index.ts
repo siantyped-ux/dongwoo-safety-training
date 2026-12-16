@@ -132,6 +132,12 @@ export interface HealthResponse {
   error?: string;
 }
 
+export interface KoshaLinks {
+  production: string;
+  office: string;
+  supervisor: string;
+}
+
 export interface AdminDashboardData {
   spreadsheetUrl: string;
   employeeSyncReady: boolean;
@@ -139,4 +145,5 @@ export interface AdminDashboardData {
   courses: Course[];
   records: TrainingRecord[];
   certificates?: KoshaCertificate[];
+  koshaLinks?: KoshaLinks;
 }

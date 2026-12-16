@@ -4,13 +4,14 @@ import { normalizeEmployeeCode } from '../utils/format';
 
 interface LoginViewProps {
   isLive: boolean;
+  targetCourseId?: string;
   onLogin: (code: string) => Promise<void>;
   onOpenConnection: () => void;
 }
 
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLEAR', '0', 'BACK'];
 
-export function LoginView({ isLive, onLogin, onOpenConnection }: LoginViewProps) {
+export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }: LoginViewProps) {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -63,6 +64,11 @@ export function LoginView({ isLive, onLogin, onOpenConnection }: LoginViewProps)
             <br />
             Please enter your 4-digit attendance code.
           </p>
+          {targetCourseId && (
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+              지정 교육({targetCourseId}) 바로 입장 링크
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">

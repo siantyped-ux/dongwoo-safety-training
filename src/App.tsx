@@ -19,12 +19,25 @@ export default function App() {
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [deepLinkCourseId] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('course')?.trim() || '';
+    } catch {
+      return '';
+    }
+  });
+
   const handleLogin = async (code: string) => {
     const res = await api.login(code);
     setEmpCode(code);
     setEmployee(res.employee);
     setCourses(res.courses);
-    setSelectedCourse(null);
+    if (deepLinkCourseId) {
+      const target = res.courses.find((c) => c.id === deepLinkCourseId) || null;
+      setSelectedCourse(target);
+    } else {
+      setSelectedCourse(null);
+    }
   };
 
   const handleRefreshCourses = async () => {
@@ -82,6 +95,7 @@ export default function App() {
         ) : !employee ? (
           <LoginView
             isLive={live}
+            targetCourseId={deepLinkCourseId}
             onLogin={handleLogin}
             onOpenConnection={() => setConnectionOpen(true)}
           />

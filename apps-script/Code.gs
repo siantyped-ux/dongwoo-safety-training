@@ -157,6 +157,8 @@ function doPost(e) {
         return handleAdminToggleCourse_(body);
       case 'adminUpdateCertificate':
         return handleAdminUpdateCertificate_(body);
+      case 'adminSaveKoshaLinks':
+        return handleAdminSaveKoshaLinks_(body);
       default:
         return jsonResponse_({ ok: false, error: '지원하지 않는 요청입니다: ' + action });
     }
@@ -464,6 +466,22 @@ function loadCertificates_(ss) {
     });
   }
   return list;
+}
+
+function loadKoshaLinks_(ss) {
+  const defaults = {
+    production: 'https://edu.kosha.or.kr/',
+    office: '',
+    supervisor: '',
+  };
+  const s = ss.getSheetByName(SHEET_NAMES.ADMIN_SETTINGS);
+  if (!s || s.getLastRow() < 4) return defaults;
+  const vals = s.getRange('B4:B6').getDisplayValues();
+  return {
+    production: String((vals[0] && vals[0][0]) || '').trim() || defaults.production,
+    office: String((vals[1] && vals[1][0]) || '').trim(),
+    supervisor: String((vals[2] && vals[2][0]) || '').trim(),
+  };
 }
 
 function handleHealth_() {
@@ -935,7 +953,11 @@ function handleGetMyCertificates_(body) {
   const mine = all.filter(function (c) {
     return c.empId === emp.empId;
   });
-  return jsonResponse_({ ok: true, certificates: mine });
+  return jsonResponse_({
+    ok: true,
+    certificates: mine,
+    koshaLinks: loadKoshaLinks_(ss),
+  });
 }
 
 function handleSubmitCertificate_(body) {
@@ -1161,6 +1183,25 @@ function handleAdminDashboard_(body) {
     courses: coursesWithQuizzes,
     records: records,
     certificates: certificates,
+    koshaLinks: loadKoshaLinks_(ss),
+  });
+}
+
+function handleAdminSaveKoshaLinks_(body) {
+  assertAdmin_(body);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const s = ss.getSheetByName(SHEET_NAMES.ADMIN_SETTINGS);
+  if (!s) {
+    throw new Error("구글 시트에 '관리자설정' 탭이 없습니다.");
+  }
+  const links = body.koshaLinks || {};
+  const prod = String(links.production || '').trim() || 'https://edu.kosha.or.kr/';
+  const office = String(links.office || '').trim();
+  const supervisor = String(links.supervisor || '').trim();
+  s.getRange('B4:B6').setValues([[prod], [office], [supervisor]]);
+  return jsonResponse_({
+    ok: true,
+    koshaLinks: { production: prod, office: office, supervisor: supervisor },
   });
 }
 

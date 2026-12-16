@@ -5,6 +5,7 @@ import type {
   Employee,
   HealthResponse,
   KoshaCertificate,
+  KoshaLinks,
   QuizQuestion,
   QuizSubmitResult,
   TrainingRecord,
@@ -146,12 +147,35 @@ export const api = {
     return res.record;
   },
 
-  async getMyCertificates(code: string): Promise<KoshaCertificate[]> {
+  async getMyCertificates(
+    code: string
+  ): Promise<{ certificates: KoshaCertificate[]; koshaLinks: KoshaLinks }> {
     if (!isLiveMode()) {
       return demoStore.getMyCertificates(code);
     }
-    const res = await postGas<{ certificates: KoshaCertificate[] }>('getMyCertificates', { code });
-    return res.certificates || [];
+    const res = await postGas<{ certificates: KoshaCertificate[]; koshaLinks?: KoshaLinks }>(
+      'getMyCertificates',
+      { code }
+    );
+    return {
+      certificates: res.certificates || [],
+      koshaLinks: res.koshaLinks || {
+        production: 'https://edu.kosha.or.kr/',
+        office: '',
+        supervisor: '',
+      },
+    };
+  },
+
+  async adminSaveKoshaLinks(adminPin: string, koshaLinks: KoshaLinks): Promise<KoshaLinks> {
+    if (!isLiveMode()) {
+      return demoStore.adminSaveKoshaLinks(adminPin, koshaLinks);
+    }
+    const res = await postGas<{ koshaLinks: KoshaLinks }>('adminSaveKoshaLinks', {
+      adminPin,
+      koshaLinks,
+    });
+    return res.koshaLinks;
   },
 
   async submitCertificate(params: {

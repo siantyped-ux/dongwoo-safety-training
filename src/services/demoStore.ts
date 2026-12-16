@@ -4,6 +4,7 @@ import type {
   Course,
   Employee,
   KoshaCertificate,
+  KoshaLinks,
   QuizQuestion,
   QuizSubmitResult,
   TrainingRecord,
@@ -22,6 +23,7 @@ interface DemoState {
   quizzes: QuizQuestion[];
   records: TrainingRecord[];
   certificates?: KoshaCertificate[];
+  koshaLinks?: KoshaLinks;
 }
 
 function nowString(): string {
@@ -507,12 +509,32 @@ export const demoStore = {
     return updated;
   },
 
-  getMyCertificates(code: string): KoshaCertificate[] {
+  getMyCertificates(code: string): { certificates: KoshaCertificate[]; koshaLinks: KoshaLinks } {
     const state = loadState();
     const normalized = code.trim().padStart(4, '0');
     const emp = state.employees.find((e) => e.code === normalized);
     if (!emp) throw new Error('인증 정보를 확인할 수 없습니다.');
-    return (state.certificates || []).filter((c) => c.empId === emp.empId);
+    return {
+      certificates: (state.certificates || []).filter((c) => c.empId === emp.empId),
+      koshaLinks: state.koshaLinks || {
+        production: 'https://edu.kosha.or.kr/',
+        office: '',
+        supervisor: '',
+      },
+    };
+  },
+
+  adminSaveKoshaLinks(adminPin: string, koshaLinks: KoshaLinks): KoshaLinks {
+    this.adminLogin(adminPin);
+    const state = loadState();
+    const next: KoshaLinks = {
+      production: koshaLinks.production.trim() || 'https://edu.kosha.or.kr/',
+      office: koshaLinks.office.trim(),
+      supervisor: koshaLinks.supervisor.trim(),
+    };
+    state.koshaLinks = next;
+    saveState(state);
+    return next;
   },
 
   submitCertificate(params: {
@@ -614,6 +636,11 @@ export const demoStore = {
       })),
       records: state.records,
       certificates: state.certificates || [],
+      koshaLinks: state.koshaLinks || {
+        production: 'https://edu.kosha.or.kr/',
+        office: '',
+        supervisor: '',
+      },
     };
   },
 

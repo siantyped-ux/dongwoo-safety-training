@@ -9,7 +9,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { api } from '../services/api';
-import type { KoshaCertificate } from '../types';
+import type { KoshaCertificate, KoshaLinks } from '../types';
 
 interface KoshaCertificateSectionProps {
   code: string;
@@ -41,6 +41,11 @@ function fileToBase64(file: File): Promise<string> {
 
 export function KoshaCertificateSection({ code, nationality }: KoshaCertificateSectionProps) {
   const [certs, setCerts] = useState<KoshaCertificate[]>([]);
+  const [koshaLinks, setKoshaLinks] = useState<KoshaLinks>({
+    production: KOSHA_EDU_URL,
+    office: '',
+    supervisor: '',
+  });
   const [loadingList, setLoadingList] = useState(true);
 
   const [trainingType, setTrainingType] = useState(TRAINING_TYPES[0]);
@@ -58,8 +63,10 @@ export function KoshaCertificateSection({ code, nationality }: KoshaCertificateS
     setLoadingList(true);
     void api
       .getMyCertificates(code)
-      .then((list) => {
-        if (active) setCerts(list);
+      .then((res) => {
+        if (!active) return;
+        setCerts(res.certificates);
+        setKoshaLinks(res.koshaLinks);
       })
       .catch(() => {
         // ignore initial fetch error
@@ -152,15 +159,45 @@ export function KoshaCertificateSection({ code, nationality }: KoshaCertificateS
           </p>
         </div>
 
-        <a
-          href={KOSHA_EDU_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-brand-800"
-        >
-          <span>안전보건공단 무료교육 바로가기</span>
-          <ExternalLink className="h-4 w-4" />
-        </a>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href={koshaLinks.production || KOSHA_EDU_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-brand-800"
+          >
+            <span>
+              {koshaLinks.office || koshaLinks.supervisor
+                ? '생산직 공단교육 바로가기'
+                : '안전보건공단 무료교육 바로가기'}
+            </span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+
+          {koshaLinks.office && (
+            <a
+              href={koshaLinks.office}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-bold text-brand-700 transition hover:bg-brand-100"
+            >
+              <span>사무직 공단교육</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+
+          {koshaLinks.supervisor && (
+            <a
+              href={koshaLinks.supervisor}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-safe-100 bg-safe-50 px-3.5 py-2.5 text-xs font-bold text-safe-700 transition hover:bg-safe-100"
+            >
+              <span>관리감독자 교육</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </div>
       </div>
 
       <div className="mt-5 grid gap-6 lg:grid-cols-2">
