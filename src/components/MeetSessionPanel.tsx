@@ -35,7 +35,7 @@ export function MeetSessionPanel({
 
   const handleOpenMeet = async () => {
     if (!checkedSafety) {
-      setError('먼저 안전한 장소 · 카메라 ON 참여 확인에 체크해 주세요.');
+      setError(t.meetCheckRequiredErr);
       return;
     }
     setError('');
@@ -46,7 +46,7 @@ export function MeetSessionPanel({
 
   const handleCompleteAttendance = async () => {
     if (!checkedSafety) {
-      setError('먼저 안전한 장소 · 카메라 ON 참여 확인에 체크해 주세요.');
+      setError(t.meetCheckRequiredErr);
       return;
     }
     setError('');
@@ -59,7 +59,7 @@ export function MeetSessionPanel({
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-safe-50 px-3 py-1 text-xs font-bold text-safe-700">
             <Video className="h-3.5 w-3.5" />
-            Google Meet LIVE · 법정 비대면 실시간 교육
+            {t.meetBadgeText}
           </span>
           <h2 className="mt-2 text-lg font-bold text-ink-900">{t.meetTitle}</h2>
         </div>
@@ -67,7 +67,7 @@ export function MeetSessionPanel({
         {alreadyCompleted && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-safe-50 px-3 py-1 text-xs font-bold text-safe-700">
             <CheckCircle2 className="h-4 w-4" />
-            참석 확인됨
+            {t.meetAttendedBadge}
           </span>
         )}
       </div>
@@ -76,7 +76,7 @@ export function MeetSessionPanel({
       <div className="mt-4 rounded-2xl border border-warn-100 bg-warn-50/70 p-4">
         <div className="flex items-center gap-2 text-xs font-bold text-warn-700">
           <Camera className="h-4 w-4 shrink-0" />
-          <span>비대면 실시간 교육 수료 인정 필수 수칙 (카메라 ON · 이동/작업 중 금지)</span>
+          <span>{t.meetRulesHeader}</span>
         </div>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-ink-700">
           {t.meetRules.map((rule, i) => (
@@ -147,7 +147,7 @@ export function MeetSessionPanel({
           {t.meetJoinedHint}
           {record?.firstAccessAt && (
             <span className="ml-2 font-semibold text-brand-700">
-              (입장 기록: {record.firstAccessAt})
+              ({t.meetEntryLogPrefix}: {record.firstAccessAt})
             </span>
           )}
         </p>

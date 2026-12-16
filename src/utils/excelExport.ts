@@ -117,5 +117,5 @@ export async function exportTrainingExcel(
 
   const today = new Date().toISOString().slice(0, 10);
   const fileSuffix = selectedCourseId === 'ALL' ? '전체' : selectedCourseId;
-  XLSX.writeFile(wb, `동우프론테크_안전교육_이수현황_${fileSuffix}_${today}.xlsx`);
+  XLSX.writeFile(wb, `동우프론테크_사내교육포털_이수현황_${fileSuffix}_${today}.xlsx`);
 }

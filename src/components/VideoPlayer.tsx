@@ -184,7 +184,7 @@ export function VideoPlayer({
         }
         if (!isReviewMode && vid.playbackRate !== 1) {
           vid.playbackRate = 1;
-          showWarning('교육 영상은 1배속(정상 속도)으로만 시청할 수 있습니다.');
+          showWarning(t.videoWarnRate);
         }
       } else if (course.videoType === 'youtube' && ytPlayerRef.current) {
         pos = ytPlayerRef.current.getCurrentTime?.() || 0;
@@ -194,7 +194,7 @@ export function VideoPlayer({
         }
         if (!isReviewMode && ytPlayerRef.current.getPlaybackRate?.() !== 1) {
           ytPlayerRef.current.setPlaybackRate(1);
-          showWarning('교육 영상은 1배속(정상 속도)으로만 시청할 수 있습니다.');
+          showWarning(t.videoWarnRate);
         }
       }
 
@@ -212,7 +212,7 @@ export function VideoPlayer({
           ytPlayerRef.current.seekTo(revertTo, true);
         }
         setCurrentTime(revertTo);
-        showWarning('아직 시청하지 않은 구간으로 건너뛸 수 없습니다.');
+        showWarning(t.videoWarnSkip);
         return;
       }
 
@@ -307,7 +307,7 @@ export function VideoPlayer({
           onPlaybackRateChange: (e) => {
             if (!isReviewMode && e.data !== 1) {
               e.target.setPlaybackRate(1);
-              showWarning('교육 영상은 1배속(정상 속도)으로만 시청할 수 있습니다.');
+              showWarning(t.videoWarnRate);
             }
           },
         },
@@ -398,13 +398,13 @@ export function VideoPlayer({
                 const vid = e.currentTarget;
                 if (!isReviewMode && vid.currentTime > maxReachedRef.current + 2.5) {
                   vid.currentTime = maxReachedRef.current;
-                  showWarning('아직 시청하지 않은 구간으로 건너뛸 수 없습니다.');
+                  showWarning(t.videoWarnSkip);
                 }
               }}
               onRateChange={(e) => {
                 if (!isReviewMode && e.currentTarget.playbackRate !== 1) {
                   e.currentTarget.playbackRate = 1;
-                  showWarning('교육 영상은 1배속(정상 속도)으로만 시청할 수 있습니다.');
+                  showWarning(t.videoWarnRate);
                 }
               }}
               onEnded={() => {
@@ -455,19 +455,15 @@ export function VideoPlayer({
         {tabPausedNotice && !isPlaying && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-brand-900/80 p-6 text-center text-white backdrop-blur-xs">
             <EyeOff className="h-10 w-10 text-warn-100" />
-            <p className="mt-3 text-base font-bold">
-              다른 화면으로 이동하여 재생이 일시정지되었습니다
-            </p>
-            <p className="mt-1 text-xs text-brand-100">
-              Video paused because you switched tabs. Click below to continue.
-            </p>
+            <p className="mt-3 text-base font-bold">{t.videoTabPausedTitle}</p>
+            <p className="mt-1 text-xs text-brand-100">{t.videoTabPausedSub}</p>
             <button
               type="button"
               onClick={handleResumeFromLast}
               className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-600"
             >
               <Play className="h-4 w-4" />
-              계속 시청하기 / Resume
+              {t.videoResumeBtn}
             </button>
           </div>
         )}
@@ -487,11 +483,7 @@ export function VideoPlayer({
               />
             )}
             <span className="text-sm font-bold text-ink-900">
-              {videoDone
-                ? '영상 시청 기준을 충족했습니다 (퀴즈 응시 가능)'
-                : isPlaying
-                  ? '시청 시간 기록 중...'
-                  : '영상을 재생하면 시청 시간이 자동 기록됩니다'}
+              {videoDone ? t.videoDoneMsg : isPlaying ? t.videoRecordingMsg : t.videoIdleMsg}
             </span>
           </div>
 
@@ -514,11 +506,15 @@ export function VideoPlayer({
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-500">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>현재 위치 {formatSeconds(currentTime)}</span>
+            <span>
+              {t.videoCurrentPos} {formatSeconds(currentTime)}
+            </span>
             <span>·</span>
-            <span>최대 도달 {formatSeconds(maxReached)}</span>
+            <span>
+              {t.videoMaxPos} {formatSeconds(maxReached)}
+            </span>
             <span>·</span>
-            <span>이수 기준 {course.minWatchRatio}% 이상</span>
+            <span>{t.videoMinRatio(course.minWatchRatio)}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -529,7 +525,7 @@ export function VideoPlayer({
                 className="inline-flex items-center gap-1 rounded-lg border border-surface-200 px-2.5 py-1 font-medium text-ink-700 hover:bg-surface-100"
               >
                 <RotateCcw className="h-3 w-3" />
-                이어보기
+                {t.videoContinueBtn}
               </button>
             )}
             <button
@@ -539,7 +535,11 @@ export function VideoPlayer({
               className="inline-flex items-center gap-1 rounded-lg border border-surface-200 px-2.5 py-1 font-medium text-ink-700 hover:bg-surface-100 disabled:opacity-50"
             >
               <Save className="h-3 w-3" />
-              {saving ? '저장 중...' : lastSavedAt ? `저장됨 (${lastSavedAt})` : '진도 저장'}
+              {saving
+                ? t.videoSavingBtn
+                : lastSavedAt
+                  ? t.videoSavedBtn(lastSavedAt)
+                  : t.videoSaveBtn}
             </button>
           </div>
         </div>
@@ -547,10 +547,7 @@ export function VideoPlayer({
         {!isReviewMode && (
           <div className="mt-3 flex items-start gap-2 rounded-xl bg-surface-50 px-3 py-2 text-xs text-ink-600">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn-600" />
-            <span>
-              미시청 구간 빨리감기 및 배속 재생이 제한되며, 다른 탭으로 이동하면 영상이 자동
-              일시정지됩니다. (No skipping / 1.0x speed only)
-            </span>
+            <span>{t.videoPolicyNote}</span>
           </div>
         )}
       </div>

@@ -1,12 +1,13 @@
 import type { CompletionStatus } from '../../types';
-import { getStatusBadgeClasses, getStatusLabelEn } from '../../utils/format';
+import { getStatusBadgeClasses } from '../../utils/format';
+import { getLocalizedStatusLabel, type QuizLang } from '../../utils/i18n';
 
 interface StatusBadgeProps {
   status: CompletionStatus;
-  showEnglish?: boolean;
+  lang?: QuizLang;
 }
 
-export function StatusBadge({ status, showEnglish = false }: StatusBadgeProps) {
+export function StatusBadge({ status, lang = 'ko' }: StatusBadgeProps) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClasses(
@@ -24,8 +25,7 @@ export function StatusBadge({ status, showEnglish = false }: StatusBadgeProps) {
                 : 'bg-ink-400'
         }`}
       />
-      <span>{status}</span>
-      {showEnglish && <span className="opacity-75">({getStatusLabelEn(status)})</span>}
+      <span>{getLocalizedStatusLabel(status, lang)}</span>
     </span>
   );
 }

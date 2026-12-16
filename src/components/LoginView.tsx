@@ -1,27 +1,53 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, CalendarClock, Delete, KeyRound, Loader2, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarClock,
+  Delete,
+  GraduationCap,
+  KeyRound,
+  Loader2,
+} from 'lucide-react';
 import { normalizeEmployeeCode } from '../utils/format';
+import { UI_TEXT, type QuizLang } from '../utils/i18n';
 import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 
 interface LoginViewProps {
   isLive: boolean;
+  lang: QuizLang;
   targetCourseId?: string;
   onLogin: (code: string) => Promise<void>;
   onOpenConnection: () => void;
+  onOpenGuide: () => void;
 }
 
 const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLEAR', '0', 'BACK'];
 
-export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }: LoginViewProps) {
+export function LoginView({
+  isLive,
+  lang,
+  targetCourseId,
+  onLogin,
+  onOpenConnection,
+  onOpenGuide,
+}: LoginViewProps) {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const nextSchedule = getNextMonthlyTrainingSchedule();
+  const t = UI_TEXT[lang];
+
+  const nextDateText =
+    lang === 'zh'
+      ? nextSchedule.displayZh
+      : lang === 'bn'
+        ? nextSchedule.displayBn
+        : nextSchedule.displayKo;
 
   const handleSubmit = async (e?: FormEvent) => {
     if (e) e.preventDefault();
     if (code.length < 4) {
-      setError('출퇴근번호 4자리를 모두 입력해 주세요. (Enter 4-digit code)');
+      setError(t.loginCodeError);
       return;
     }
     setLoading(true);
@@ -29,7 +55,7 @@ export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }:
     try {
       await onLogin(code);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '로그인에 실패했습니다.');
+      setError(err instanceof Error ? err.message : t.loginCodeError);
     } finally {
       setLoading(false);
     }
@@ -53,39 +79,31 @@ export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }:
       <div className="rounded-3xl border border-surface-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex flex-col items-center text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-700 text-white shadow-md">
-            <ShieldCheck className="h-8 w-8" />
+            <GraduationCap className="h-8 w-8" />
           </div>
-          <h1 className="mt-4 text-xl font-bold text-ink-900 sm:text-2xl">
-            직원 안전교육 로그인
-          </h1>
-          <p className="mt-1 text-sm text-ink-500">
-            Employee Safety Training Login
-          </p>
-          <p className="mt-3 text-xs leading-relaxed text-ink-600">
-            출퇴근 시 사용하는 <strong>출퇴근번호 4자리</strong>를 입력해 주세요.
-            <br />
-            Please enter your 4-digit attendance code.
-          </p>
+          <h1 className="mt-4 text-xl font-bold text-ink-900 sm:text-2xl">{t.loginTitle}</h1>
+          <p className="mt-1 text-xs font-medium text-ink-500 sm:text-sm">{t.loginSub}</p>
+          <p className="mt-2.5 text-xs leading-relaxed text-ink-600">{t.loginDesc}</p>
 
           <div className="mt-3 w-full rounded-2xl border border-brand-100 bg-brand-50/70 px-3.5 py-2.5 text-left text-xs text-brand-900">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-bold text-brand-700">
                 <CalendarClock className="h-3.5 w-3.5" />
-                정기 안전보건교육 일정
+                {t.loginRegularTitle}
               </span>
               <span className="rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-white">
                 {nextSchedule.dDayText}
               </span>
             </div>
-            <p className="mt-1 font-semibold text-ink-800">
-              매월 마지막 주 월요일 오후 4:00 ~ 5:00 (Google Meet)
+            <p className="mt-1 font-semibold text-ink-800">{t.loginRegularLine}</p>
+            <p className="mt-0.5 text-[11px] text-ink-600">
+              {t.loginNextDatePrefix}: {nextDateText}
             </p>
-            <p className="mt-0.5 text-[11px] text-ink-600">다음 교육: {nextSchedule.displayKo}</p>
           </div>
 
           {targetCourseId && (
             <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
-              지정 교육({targetCourseId}) 바로 입장 링크
+              {t.loginDirectBadge(targetCourseId)}
             </div>
           )}
         </div>
@@ -93,7 +111,7 @@ export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }:
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
             <label htmlFor="emp-code" className="sr-only">
-              출퇴근번호 4자리
+              {t.loginDesc}
             </label>
             <div className="relative">
               <KeyRound className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-400" />
@@ -139,7 +157,7 @@ export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }:
                 }`}
               >
                 {key === 'CLEAR' ? (
-                  '초기화'
+                  t.keypadClear
                 ) : key === 'BACK' ? (
                   <Delete className="h-5 w-5" />
                 ) : (
@@ -163,31 +181,38 @@ export function LoginView({ isLive, targetCourseId, onLogin, onOpenConnection }:
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>확인 중...</span>
+                <span>{t.loginSubmitting}</span>
               </>
             ) : (
               <>
-                <span>교육 입장하기 / Start</span>
+                <span>{t.loginSubmitBtn}</span>
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
           </button>
         </form>
 
+        <button
+          type="button"
+          onClick={onOpenGuide}
+          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-brand-100 bg-brand-50/60 py-2.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          <span>{t.loginGuideLink}</span>
+        </button>
+
         {!isLive && (
-          <div className="mt-5 rounded-2xl border border-warn-100 bg-warn-50 p-3.5 text-xs text-warn-700">
-            <p className="font-semibold">현재 로컬 체험 모드로 실행 중입니다</p>
+          <div className="mt-4 rounded-2xl border border-warn-100 bg-warn-50 p-3.5 text-xs text-warn-700">
+            <p className="font-semibold">{t.loginDemoTitle}</p>
             <p className="mt-1 leading-relaxed">
-              테스트 번호 <strong>1234</strong> (또는 5678, 0000)로 바로 체험해 보세요. 실제 사내
-              출퇴근번호를 사용하려면{' '}
+              {t.loginDemoDesc}{' '}
               <button
                 type="button"
                 onClick={onOpenConnection}
                 className="font-bold underline"
               >
-                구글 시트 연동 설정
+                {t.loginDemoLink}
               </button>
-              을 완료해 주세요.
             </p>
           </div>
         )}

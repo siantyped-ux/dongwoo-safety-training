@@ -249,7 +249,7 @@ export function AdminDashboardView({ isLive }: AdminDashboardViewProps) {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-xl font-bold text-ink-900 sm:text-2xl">
-            안전교육 관리자 대시보드
+            (주)동우프론테크 사내교육포털 관리자
           </h1>
           <p className="mt-1 text-xs text-ink-500">
             {isLive

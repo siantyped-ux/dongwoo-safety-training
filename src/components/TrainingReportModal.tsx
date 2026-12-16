@@ -2,6 +2,7 @@ import { useMemo, useState, type ChangeEvent } from 'react';
 import { ImagePlus, Printer, Trash2, X } from 'lucide-react';
 import type { Course, Employee, TrainingRecord } from '../types';
 import { formatKoreanDuration } from '../utils/format';
+import { isAlwaysCourse } from '../utils/i18n';
 import { getNextMonthlyTrainingSchedule } from '../utils/schedule';
 
 interface TrainingReportModalProps {
@@ -238,9 +239,13 @@ export function TrainingReportModal({
               {/* 문서 헤더 + 결재란 */}
               <div className="flex flex-col justify-between gap-4 border-b-2 border-ink-900 pb-4 sm:flex-row sm:items-end">
                 <div>
-                  <p className="text-xs font-semibold text-ink-500">(주)동우프론테크</p>
+                  <p className="text-xs font-semibold text-ink-500">
+                    (주)동우프론테크 사내교육포털
+                  </p>
                   <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink-900">
-                    산업안전보건교육 실시일지
+                    {isAlwaysCourse(course)
+                      ? '사내 법정의무교육 실시일지'
+                      : '산업안전보건교육 실시일지'}
                   </h1>
                   <p className="mt-1 text-xs text-ink-500">
                     출력일: {printDate} · 교육코드: {course.id} · 보관기간: 3년

@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Calendar, CheckCircle2, Loader2 } from 'lucide-react';
 import { api } from '../services/api';
 import type { Course, Employee, QuizQuestion, TrainingRecord } from '../types';
-import { nationalityToLang, UI_TEXT, type QuizLang } from '../utils/i18n';
+import {
+  getLocalizedCourseInfo,
+  isAlwaysCourse,
+  UI_TEXT,
+  type QuizLang,
+} from '../utils/i18n';
 import { MeetSessionPanel } from './MeetSessionPanel';
 import { QuizPanel } from './QuizPanel';
 import { SignaturePanel } from './SignaturePanel';
@@ -13,6 +18,8 @@ interface CoursePlayerViewProps {
   employee: Employee;
   code: string;
   initialCourse: Course;
+  lang: QuizLang;
+  onChangeLang: (lang: QuizLang) => void;
   onBack: () => void;
   onRecordUpdated: (record: TrainingRecord) => void;
 }
@@ -21,6 +28,8 @@ export function CoursePlayerView({
   employee,
   code,
   initialCourse,
+  lang,
+  onChangeLang,
   onBack,
   onRecordUpdated,
 }: CoursePlayerViewProps) {
@@ -32,11 +41,6 @@ export function CoursePlayerView({
   const [lastSavedAt, setLastSavedAt] = useState('');
   const [error, setError] = useState('');
   const [rewatchNonce, setRewatchNonce] = useState(0);
-  const [lang, setLang] = useState<QuizLang>(() => nationalityToLang(employee.nationality));
-
-  useEffect(() => {
-    setLang(nationalityToLang(employee.nationality));
-  }, [employee.nationality]);
 
   useEffect(() => {
     let active = true;
@@ -155,6 +159,8 @@ export function CoursePlayerView({
   const step2Done = quizzes.length === 0 ? step1Done : Boolean(record?.quizPassed);
   const step3Done = Boolean(record?.signatureCompleted);
   const t = UI_TEXT[lang];
+  const courseInfo = getLocalizedCourseInfo(course, lang);
+  const always = isAlwaysCourse(course);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
@@ -165,7 +171,7 @@ export function CoursePlayerView({
           className="inline-flex items-center gap-1.5 rounded-xl border border-surface-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink-700 transition hover:bg-surface-100"
         >
           <ArrowLeft className="h-4 w-4" />
-          목록으로 돌아가기 / Back
+          {t.backBtn}
         </button>
 
         <div className="flex items-center gap-2 text-xs text-ink-500">
@@ -173,27 +179,38 @@ export function CoursePlayerView({
             <strong className="text-ink-800">{employee.name}</strong> ({employee.empId}
             {employee.nationality ? ` · ${employee.nationality}` : ''})
           </span>
-          <StatusBadge status={record?.status ?? '미수강'} />
+          <StatusBadge status={record?.status ?? '미수강'} lang={lang} />
         </div>
       </div>
 
       {/* 교육 헤더 */}
       <div className="mt-4 rounded-2xl border border-surface-200 bg-white p-5 shadow-xs">
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
-          <span className="rounded-md bg-brand-50 px-2 py-0.5 font-semibold text-brand-700">
-            {course.category || '안전교육'}
+          <span
+            className={`rounded-md px-2 py-0.5 font-semibold ${
+              always ? 'bg-safe-50 text-safe-700' : 'bg-brand-50 text-brand-700'
+            }`}
+          >
+            {courseInfo.category}
           </span>
-          {course.dueDate && (
-            <span className="inline-flex items-center gap-1">
+          {always ? (
+            <span className="inline-flex items-center gap-1 font-medium text-safe-700">
               <Calendar className="h-3.5 w-3.5" />
-              교육 기한: {course.dueDate}
+              {t.alwaysAvailableLabel}
             </span>
+          ) : (
+            course.dueDate && (
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5" />
+                {t.dueDateLabel}: {course.dueDate}
+              </span>
+            )
           )}
         </div>
-        <h1 className="mt-2 text-lg font-bold text-ink-900 sm:text-xl">{course.title}</h1>
-        {course.description && (
+        <h1 className="mt-2 text-lg font-bold text-ink-900 sm:text-xl">{courseInfo.title}</h1>
+        {courseInfo.description && (
           <p className="mt-1 text-xs leading-relaxed text-ink-600 sm:text-sm">
-            {course.description}
+            {courseInfo.description}
           </p>
         )}
       </div>
@@ -236,7 +253,7 @@ export function CoursePlayerView({
       {loading ? (
         <div className="mt-6 flex items-center justify-center gap-2 rounded-2xl border border-surface-200 bg-white p-14 text-sm text-ink-500">
           <Loader2 className="h-5 w-5 animate-spin text-brand-600" />
-          교육 영상과 퀴즈를 불러오는 중입니다...
+          {t.loadingCourse}
         </div>
       ) : error ? (
         <div className="mt-6 rounded-2xl border border-danger-600/20 bg-danger-50 p-6 text-center text-sm text-danger-700">
@@ -270,7 +287,7 @@ export function CoursePlayerView({
             quizzes={quizzes}
             record={record}
             lang={lang}
-            onChangeLang={setLang}
+            onChangeLang={onChangeLang}
             onSubmitQuiz={handleSubmitQuiz}
             onRequireRewatch={() => {
               setRewatchNonce((n) => n + 1);
